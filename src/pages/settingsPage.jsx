@@ -1,5 +1,6 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, useMemo } from "react";
 import { accountSettingsManager } from "../services/accountSettingsManager";
+import { ReviewSorter, SORT_STRATEGIES } from "../patterns/reviewSortStrategy";
 
 // 마이 페이지 컴포넌트 (좌측 사이드바: 설정 / 나의 리뷰)
 export default function SettingsPage({ onBack, reviews = [], onDeleteReview }) {
@@ -12,6 +13,8 @@ export default function SettingsPage({ onBack, reviews = [], onDeleteReview }) {
   // 현재 선택된 사이드바 탭 ("settings" | "reviews")
   const [activeTab, setActiveTab] = useState("settings");
 
+  //현재 선택된 나의 리뷰 정렬
+  const [sortType, setSortType] = useState("latest");
   // 닉네임 변경 폼 상태
   const [nickname, setNickname] = useState(profile ? profile.displayName : "");
   const [nicknameStatus, setNicknameStatus] = useState({ type: "", message: "" });
@@ -42,6 +45,17 @@ export default function SettingsPage({ onBack, reviews = [], onDeleteReview }) {
     setActiveTab("settings");
   }, [profileUid]);
 
+  // 현재 로그인한 사용자가 작성한 리뷰만 필터링 후 Strategy 패턴으로 정렬
+  const myReviews = useMemo(
+    () => (profile ? reviews.filter((item) => item.ownerId === profile.uid) : []),
+    [reviews, profile]
+  );
+
+  const sortedMyReviews = useMemo(() => {
+    const sorter = new ReviewSorter(SORT_STRATEGIES[sortType]);
+    return sorter.execute(myReviews);
+  }, [myReviews, sortType]);
+
   // 비로그인 상태로 접근한 경우 안내 화면을 표시합니다.
   if (!profile) {
     return (
@@ -59,9 +73,6 @@ export default function SettingsPage({ onBack, reviews = [], onDeleteReview }) {
       </section>
     );
   }
-
-  // 현재 로그인한 사용자가 작성한 리뷰만 필터링합니다.
-  const myReviews = reviews.filter((item) => item.ownerId === profile.uid);
 
   // 닉네임 변경 제출 처리
   const handleNicknameSubmit = async (e) => {
@@ -313,9 +324,27 @@ export default function SettingsPage({ onBack, reviews = [], onDeleteReview }) {
                     </p>
                   </div>
                 ) : (
-                  <div className="my-reviews-list">
-                    {myReviews.map((item) => (
-                      <div className="my-review-card" key={item.id}>
+                <>
+                  <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end", marginBottom: "14px", flexWrap: "wrap" }}>
+                    {[
+                      { key: "latest", label: "최신순" },
+                      { key: "highRating", label: "별점 높은순" },
+                      { key: "lowRating", label: "별점 낮은순" },
+                      { key: "title", label: "곡 제목순" },
+                    ].map((option) => (
+                      <button
+                        key={option.key}
+                        type="button"
+                        className={`btn ${sortType === option.key ? "btn-primary" : "btn-default"}`}
+                        onClick={() => setSortType(option.key)}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+                    <div className="my-reviews-list">
+                      {sortedMyReviews.map((item) => (
+                        <div className="my-review-card" key={item.id}>
                         <div className="my-review-top">
                           <div>
                             <h4 className="my-review-song">{item.songTitle}</h4>
@@ -345,6 +374,7 @@ export default function SettingsPage({ onBack, reviews = [], onDeleteReview }) {
                       </div>
                     ))}
                   </div>
+                </>
                 )}
               </>
             )}
