@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
+import { ReviewSorter, SORT_STRATEGIES } from "../patterns/reviewSortStrategy";
 
 function formatRatingScore(score) {
   const numeric = Number(score || 0);
@@ -25,12 +26,14 @@ export default function TrackReviewModal({
   const [comment, setComment] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
+  const [sortType, setSortType] = useState("latest");
 
   useEffect(() => {
     setRating(5);
     setComment("");
     setFormError("");
     setIsSubmitting(false);
+    setSortType("latest");
   }, [track?.id]);
 
   useEffect(() => {
@@ -45,6 +48,11 @@ export default function TrackReviewModal({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [track, onClose]);
+
+  const sortedTrackReviews = useMemo(() => {
+    const sorter = new ReviewSorter(SORT_STRATEGIES[sortType]);
+    return sorter.execute(trackReviews);
+  }, [trackReviews, sortType]);
 
   if (!track) return null;
 
@@ -193,8 +201,25 @@ export default function TrackReviewModal({
               아직 이 곡에 등록된 리뷰가 없습니다. 첫 번째 리뷰를 남겨보세요!
             </p>
           ) : (
+          <>
+            <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end", marginBottom: "12px", flexWrap: "wrap" }}>
+              {[
+                { key: "latest", label: "최신순" },
+                { key: "highRating", label: "별점 높은순" },
+                { key: "lowRating", label: "별점 낮은순" },
+              ].map((option) => (
+                <button
+                  key={option.key}
+                  type="button"
+                  className={`btn btn-xs ${sortType === option.key ? "btn-primary" : "btn-default"}`}
+                  onClick={() => setSortType(option.key)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
             <div className="review-modal-list">
-              {trackReviews.map((item) => (
+              {sortedTrackReviews.map((item) => (
                 <div className="review-modal-item" key={item.id}>
                   <div className="review-modal-item-top">
                     <span className="review-modal-author">
@@ -222,6 +247,7 @@ export default function TrackReviewModal({
                 </div>
               ))}
             </div>
+          </>
           )}
         </div>
       </div>
