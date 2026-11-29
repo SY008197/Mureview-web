@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { authService } from "./services/authService";
 import { accountSettingsManager } from "./services/accountSettingsManager";
 import { musicReviewFacade } from "./patterns/musicReviewFacade";
+import { reviewSubject, ReviewActivityLogger } from "./patterns/reviewObserver";
 import SettingsPage from "./pages/settingsPage";
 import TrackReviewModal from "./components/TrackReviewModal";
 import "./App.css";
@@ -60,6 +61,10 @@ export default function App() {
   const [searchError, setSearchError] = useState("");
   const [selectedTrack, setSelectedTrack] = useState(null);
 
+  // 옵저버 패턴 알림 및 활동 로그 상태
+  const [toastMessage, setToastMessage] = useState("");
+  const [activityLogs, setActivityLogs] = useState([]);
+
   useEffect(() => {
     const unsubscribe = authService.subscribeAuth((currentUser) => {
       setUser(currentUser);
@@ -75,6 +80,31 @@ export default function App() {
     });
 
     return () => unsubscribe();
+  }, []);
+
+  // 옵저버 패턴 구독 등록 및 해제
+  useEffect(() => {
+    const toastObserver = {
+      update(event) {
+        if (event.type === "REVIEW_CREATED") {
+          setToastMessage(`"${event.payload.songTitle}" 평가가 등록되었습니다.`);
+        } else if (event.type === "REVIEW_DELETED") {
+          setToastMessage("선택한 리뷰가 삭제되었습니다.");
+        }
+      },
+    };
+
+    const loggerObserver = new ReviewActivityLogger((logText) => {
+      setActivityLogs((prev) => [logText, ...prev].slice(0, 5));
+    });
+
+    const unsubToast = reviewSubject.subscribe(toastObserver);
+    const unsubLogger = reviewSubject.subscribe(loggerObserver);
+
+    return () => {
+      unsubToast();
+      unsubLogger();
+    };
   }, []);
 
   const handleChangeView = (nextView) => {
@@ -198,7 +228,7 @@ export default function App() {
     );
   }, [selectedTrack, reviews, user]);
 
-  // Facade를 통해 곡별 리뷰 등록 (내부에서 중복 차단 + Factory 객체 생성 + 저장 수행)
+  // Facade를 통해 곡별 리뷰 등록 + Observer 이벤트 발행
   const handleSubmitTrackReview = async ({ track, rating, comment }) => {
     setErrorMsg("");
     const updatedReviews = await musicReviewFacade.submitTrackReview({
@@ -208,14 +238,31 @@ export default function App() {
       comment,
     });
     setReviews(updatedReviews);
+
+    const authorName =
+      (profile && profile.displayName) ||
+      (user && user.displayName) ||
+      (user && user.email ? user.email.split("@")[0] : "사용자");
+
+    reviewSubject.notifyReviewCreated({
+      authorName,
+      songTitle: track.trackName,
+      rating: Number(rating),
+    });
   };
 
-  // Facade를 통해 리뷰 삭제
+  // Facade를 통해 리뷰 삭제 + Observer 이벤트 발행
   const handleDeleteReview = async (reviewId) => {
     try {
       setErrorMsg("");
+      const targetReview = reviews.find((item) => item.id === reviewId);
       const updatedReviews = await musicReviewFacade.deleteReview(reviewId);
       setReviews(updatedReviews);
+
+      reviewSubject.notifyReviewDeleted({
+        id: reviewId,
+        songTitle: targetReview ? targetReview.songTitle : "선택한",
+      });
     } catch {
       setErrorMsg("삭제 권한이 없거나 요청이 거절되었습니다.");
     }
@@ -319,6 +366,35 @@ export default function App() {
             >
               ×
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* 옵저버 패턴 알림 및 최근 활동 로그 */}
+      {toastMessage && (
+        <div className="container" style={{ marginTop: "12px" }}>
+          <div className="alert alert-info" style={{ display: "flex", justifyContent: "space-between" }}>
+            <span>{toastMessage}</span>
+            <button
+              type="button"
+              onClick={() => setToastMessage("")}
+              style={{ background: "none", border: "none", cursor: "pointer" }}
+            >
+              &times;
+            </button>
+          </div>
+        </div>
+      )}
+
+      {activityLogs.length > 0 && (
+        <div className="container" style={{ marginTop: "8px" }}>
+          <div style={{ padding: "10px 14px", background: "#f8f9fa", borderRadius: "6px", fontSize: "13px" }}>
+            <strong>최근 리뷰 활동 로그 (Observer)</strong>
+            <ul style={{ margin: "6px 0 0", paddingLeft: "18px" }}>
+              {activityLogs.map((log, idx) => (
+                <li key={idx}>{log}</li>
+              ))}
+            </ul>
           </div>
         </div>
       )}
