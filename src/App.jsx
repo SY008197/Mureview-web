@@ -5,6 +5,7 @@ import { musicReviewFacade } from "./patterns/musicReviewFacade";
 import { reviewSubject, ReviewActivityLogger } from "./patterns/reviewObserver";
 import SettingsPage from "./pages/settingsPage";
 import TrackReviewModal from "./components/TrackReviewModal";
+import { ReviewSorter, SORT_STRATEGIES } from "./patterns/reviewSortStrategy";
 import "./App.css";
 
 // Firebase 로그인/회원가입 에러 코드별 사용자 안내 메시지
@@ -227,6 +228,13 @@ export default function App() {
       user
     );
   }, [selectedTrack, reviews, user]);
+
+  // 
+  const [sortType, setSortType] = useState("latest");
+  const sortedReviews = useMemo(() => {
+    const sorter = new ReviewSorter(SORT_STRATEGIES[sortType]);
+    return sorter.execute(reviews);
+  }, [reviews, sortType]);
 
   // Facade를 통해 곡별 리뷰 등록 + Observer 이벤트 발행
   const handleSubmitTrackReview = async ({ track, rating, comment }) => {
@@ -565,8 +573,25 @@ export default function App() {
                     남겨보세요!
                   </p>
                 ) : (
+                <>
+                  <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end", marginBottom: "20px", flexWrap: "wrap" }}>
+                    {[
+                      { key: "latest", label: "최신순" },
+                      { key: "highRating", label: "별점 높은순" },
+                      { key: "lowRating", label: "별점 낮은순" },
+                      { key: "title", label: "곡 제목순" },
+                    ].map((option) => (
+                      <button
+                        key={option.key}
+                        type="button"
+                        className={`btn ${sortType === option.key ? "btn-primary" : "btn-default"}`}
+                        onClick={() => setSortType(option.key)}
+                      >                          {option.label}
+                      </button>
+                    ))}
+                  </div>
                   <div className="row">
-                    {reviews.slice(0, 6).map((item) => (
+                    {sortedReviews.slice(0, 6).map((item) => (
                       <div className="col-md-4 col-sm-6 col-xs-12" key={item.id}>
                         <div className="featured-item">
                           <div className="thumb">
@@ -617,6 +642,7 @@ export default function App() {
                       </div>
                     ))}
                   </div>
+                </>
                 )}
               </div>
             </section>
