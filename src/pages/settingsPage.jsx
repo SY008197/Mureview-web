@@ -2,19 +2,26 @@ import { useEffect, useState, useSyncExternalStore, useMemo } from "react";
 import { accountSettingsManager } from "../services/accountSettingsManager";
 import { ReviewSorter, SORT_STRATEGIES } from "../patterns/reviewSortStrategy";
 
-// 마이 페이지 컴포넌트 (좌측 사이드바: 설정 / 나의 리뷰)
-export default function SettingsPage({ onBack, reviews = [], onDeleteReview }) {
+// 마이 페이지 컴포넌트 (좌측 사이드바: 설정 / 나의 리뷰 / 활동 로그)
+export default function SettingsPage({
+  onBack,
+  reviews = [],
+  onDeleteReview,
+  activityLogs = [],
+  onClearLogs,
+}) {
   // 싱글톤 매니저의 사용자 프로필 상태를 React와 동기화합니다.
   const profile = useSyncExternalStore(
     accountSettingsManager.subscribe,
     accountSettingsManager.getSnapshot
   );
 
-  // 현재 선택된 사이드바 탭 ("settings" | "reviews")
+  // 현재 선택된 사이드바 탭 ("settings" | "reviews" | "logs")
   const [activeTab, setActiveTab] = useState("settings");
 
-  //현재 선택된 나의 리뷰 정렬
+  // 현재 선택된 나의 리뷰 정렬
   const [sortType, setSortType] = useState("latest");
+
   // 닉네임 변경 폼 상태
   const [nickname, setNickname] = useState(profile ? profile.displayName : "");
   const [nicknameStatus, setNicknameStatus] = useState({ type: "", message: "" });
@@ -112,7 +119,6 @@ export default function SettingsPage({ onBack, reviews = [], onDeleteReview }) {
     try {
       setIsSavingPassword(true);
       await accountSettingsManager.changePassword(currentPassword, newPassword);
-      // 변경 성공 시 비밀번호 입력란을 즉시 비웁니다.
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -171,6 +177,18 @@ export default function SettingsPage({ onBack, reviews = [], onDeleteReview }) {
               >
                 <span>나의 리뷰</span>
                 <span className="mypage-nav-badge">{myReviews.length}</span>
+              </button>
+              <button
+                type="button"
+                className={
+                  activeTab === "logs"
+                    ? "mypage-nav-item active"
+                    : "mypage-nav-item"
+                }
+                onClick={() => setActiveTab("logs")}
+              >
+                <span>활동 로그</span>
+                <span className="mypage-nav-badge">{activityLogs.length}</span>
               </button>
             </nav>
           </aside>
@@ -311,7 +329,7 @@ export default function SettingsPage({ onBack, reviews = [], onDeleteReview }) {
                   </div>
                 </div>
               </>
-            ) : (
+            ) : activeTab === "reviews" ? (
               <>
                 <div className="mypage-content-header">
                   <h3>나의 리뷰 ({myReviews.length})</h3>
@@ -324,57 +342,105 @@ export default function SettingsPage({ onBack, reviews = [], onDeleteReview }) {
                     </p>
                   </div>
                 ) : (
-                <>
-                  <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end", marginBottom: "14px", flexWrap: "wrap" }}>
-                    {[
-                      { key: "latest", label: "최신순" },
-                      { key: "highRating", label: "별점 높은순" },
-                      { key: "lowRating", label: "별점 낮은순" },
-                      { key: "title", label: "곡 제목순" },
-                    ].map((option) => (
-                      <button
-                        key={option.key}
-                        type="button"
-                        className={`btn ${sortType === option.key ? "btn-primary" : "btn-default"}`}
-                        onClick={() => setSortType(option.key)}
-                      >
-                        {option.label}
-                      </button>
-                    ))}
-                  </div>
+                  <>
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: "8px",
+                        justifyContent: "flex-end",
+                        marginBottom: "14px",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      {[
+                        { key: "latest", label: "최신순" },
+                        { key: "highRating", label: "별점 높은순" },
+                        { key: "lowRating", label: "별점 낮은순" },
+                        { key: "title", label: "곡 제목순" },
+                      ].map((option) => (
+                        <button
+                          key={option.key}
+                          type="button"
+                          className={`btn ${
+                            sortType === option.key ? "btn-primary" : "btn-default"
+                          }`}
+                          onClick={() => setSortType(option.key)}
+                        >
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
                     <div className="my-reviews-list">
                       {sortedMyReviews.map((item) => (
                         <div className="my-review-card" key={item.id}>
-                        <div className="my-review-top">
-                          <div>
-                            <h4 className="my-review-song">{item.songTitle}</h4>
-                            <span className="my-review-artist">{item.artist}</span>
+                          <div className="my-review-top">
+                            <div>
+                              <h4 className="my-review-song">{item.songTitle}</h4>
+                              <span className="my-review-artist">{item.artist}</span>
+                            </div>
+                            <div className="my-review-rating">
+                              {"★".repeat(item.rating)}
+                              <span className="my-review-rating-num">
+                                {item.rating}점
+                              </span>
+                            </div>
                           </div>
-                          <div className="my-review-rating">
-                            {"★".repeat(item.rating)}
-                            <span className="my-review-rating-num">
-                              {item.rating}점
-                            </span>
-                          </div>
+
+                          <p className="my-review-comment">{item.comment}</p>
+
+                          {onDeleteReview && (
+                            <div className="my-review-actions">
+                              <button
+                                type="button"
+                                className="btn btn-default btn-xs my-review-delete-btn"
+                                onClick={() => onDeleteReview(item.id)}
+                              >
+                                리뷰 삭제
+                              </button>
+                            </div>
+                          )}
                         </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <div
+                  className="mypage-content-header"
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                  }}
+                >
+                  <h3>활동 로그 ({activityLogs.length})</h3>
+                  {activityLogs.length > 0 && onClearLogs && (
+                    <button
+                      type="button"
+                      className="btn btn-default btn-xs"
+                      onClick={onClearLogs}
+                    >
+                      로그 비우기
+                    </button>
+                  )}
+                </div>
 
-                        <p className="my-review-comment">{item.comment}</p>
-
-                        {onDeleteReview && (
-                          <div className="my-review-actions">
-                            <button
-                              type="button"
-                              className="btn btn-default btn-xs my-review-delete-btn"
-                              onClick={() => onDeleteReview(item.id)}
-                            >
-                              리뷰 삭제
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
+                {activityLogs.length === 0 ? (
+                  <div className="settings-card">
+                    <p className="settings-empty" style={{ marginBottom: 0 }}>
+                      아직 기록된 리뷰 활동 로그가 없습니다.
+                    </p>
                   </div>
-                </>
+                ) : (
+                  <div className="settings-card">
+                    <ul style={{ margin: 0, paddingLeft: "20px", lineHeight: "1.9" }}>
+                      {activityLogs.map((log, idx) => (
+                        <li key={idx}>{log}</li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
               </>
             )}
