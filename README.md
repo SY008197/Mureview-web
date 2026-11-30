@@ -1,19 +1,102 @@
 # Mureview
 
-음악을 평가하고 감상을 공유하는 웹 플랫폼입니다.
+2026학년도 2학기 초급프로젝트 Term Project — **React + Firebase 기반 노래 평가 웹 서비스**
 
-## 주요 기능
-- 음악/앨범 탐색 및 리뷰·평점 등록
-- 사용자 간 감상 공유 및 피드백
+사용자가 원하는 음원을 검색해 별점(1~5점)과 한줄평을 남기고, 다른 사용자의 평가를 다양한 기준으로 정렬·조회할 수 있는 웹 서비스입니다.
 
-## 기술 스택
-- **Frontend**: React, Vite, JavaScript, CSS, HTML
-- **CI/CD**: GitHub Actions
+---
 
-## 시작하기
+## 1. 주요 기능
 
-### 1. 저장소 클론 및 의존성 설치
+- **회원 인증 (Firebase Authentication)**: 이메일·비밀번호 기반 회원가입, 로그인, 로그아웃 및 로그인 상태 유지
+- **음원 검색 (Melon)**: `server.js`를 통해 음원·아티스트 검색 및 곡별 평균 평점·리뷰 수 실시간 표시
+- **노래 평가 CRUD (Cloud Firestore)**: 곡별 리뷰 등록(1인 1곡 1리뷰 중복 제한), 전체/곡별/내 리뷰 조회, 본인 작성 리뷰 삭제
+- **마이 페이지**: 닉네임 변경, 현재 비밀번호 재인증 후 비밀번호 변경, 나의 리뷰 모아보기, 리뷰 활동 로그 확인
+- **정렬 및 실시간 알림**: 최신순·별점 높은순·별점 낮은순·곡 제목순 정렬 및 리뷰 등록·삭제 시 알림 배너/활동 로그 자동 갱신
+
+---
+
+## 2. 기술 스택
+
+- **Frontend**: React 19, JavaScript, Vite
+- **Backend / BaaS**: Firebase Authentication, Cloud Firestore
+- **Search Proxy**: Node.js (`server.js`, Port `4000`)
+- **Deploy / CI**: JCloud, GitHub Actions
+
+---
+
+## 3. 설치 및 로컬 실행 방법
+
+### ① 저장소 클론 및 패키지 설치
 ```bash
-git clone <repository-url>
-cd Mureview
+git clone https://github.com/SY008197/Mureview-web.git
+cd Mureview-web
 npm install
+```
+
+### ② 환경변수(`.env`) 설정
+프로젝트 루트의 `.env.example` 파일을 복사해 `.env` 파일을 만들고, Firebase 콘솔에서 발급받은 웹 앱 설정값을 입력합니다.
+
+```env
+VITE_FIREBASE_API_KEY=your_api_key
+VITE_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=your_project_id
+VITE_FIREBASE_STORAGE_BUCKET=your_project.firebasestorage.app
+VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
+VITE_FIREBASE_APP_ID=your_app_id
+```
+
+### ③ 로컬 실행 (터미널 2개 사용)
+음원 검색 프록시 서버와 Vite 개발 서버를 함께 실행합니다.
+
+```bash
+# 터미널 1: 음원 검색 프록시 서버 실행 (http://127.0.0.1:4000)
+node server.js
+
+# 터미널 2: React 개발 서버 실행 (http://localhost:5173)
+npm run dev
+```
+
+### ④ 빌드 · 린트 · 테스트 명령
+```bash
+# 코드 문법(Lint) 검사
+npm run lint
+
+# 프로덕션 빌드 (dist/ 생성)
+npm run build
+
+# 빌드 결과물 로컬 미리보기
+npm run preview
+```
+
+---
+
+## 4. Firebase 설정 및 데이터 구조
+
+- **인증 방식**: Firebase Authentication (이메일/비밀번호)
+- **데이터베이스**: Cloud Firestore (`asia-northeast3` 서울 리전)
+  - `reviews` 컬렉션: `ownerId` (작성자 UID), `authorName`, `trackId`, `songTitle`, `artist`, `artworkUrl`, `rating` (1~5), `comment`, `createdAt`, `updatedAt`
+- **접근 권한 (Security Rules)**:
+  - 읽기(`read`): 리뷰 목록 조회 허용
+  - 생성(`create`): 로그인 사용자(`request.auth != null`)이며 `ownerId == request.auth.uid` 및 평점 1~5 범위일 때만 허용
+  - 수정·삭제(`update`, `delete`): 작성자 본인(`resource.data.ownerId == request.auth.uid`)만 허용
+
+---
+
+## 5. 적용된 디자인 패턴 (진행 중)
+
+| 패턴명 | 역할 및 적용 기능 | 주요 파일 |
+| :--- | :--- | :--- |
+| **Singleton** | 사용자 프로필·계정 설정 전역 단일 인스턴스 관리 | `src/services/accountSettingsManager.js` |
+| **Facade** | 음원 검색·평점 계산·중복 검사·DB 저장/삭제 통합 창구 | `src/patterns/musicReviewFacade.js` |
+| **Observer** | 리뷰 등록·삭제 시 알림 배너 및 마이페이지 활동 로그 자동 갱신 | `src/patterns/reviewObserver.js` |
+| **Strategy** | 홈·마이페이지·리뷰 팝업의 정렬 기준 동적 교체 | `src/patterns/reviewSortStrategy.js` |
+
+*(추가 디자인 패턴 구현 후 본 표에 이어서 업데이트 예정)*
+
+---
+
+## 6. 협업 및 GitHub 관리 규칙
+
+- `Issue` 생성 → 기능 브랜치(`feat/...`) 작업 및 커밋 → `develop` PR 병합 → `main` PR 병합 및 JCloud 자동 배포
+- `.env` 및 개인 비밀번호·서비스 계정 비밀키는 저장소에 커밋하지 않고 `.gitignore`로 제외합니다.

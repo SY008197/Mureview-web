@@ -840,3 +840,38 @@ padding: 20px;
   paint-order: stroke fill;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
 }
+
+/* 최근 등록된 노래 평가 카드 그리드 및 높이 통일 */
+.featured-places .container > .row {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 30px;
+}
+
+.featured-places .container > .row::before,
+.featured-places .container > .row::after {
+  content: none;
+}
+
+.featured-places .container > .row > [class*="col-"] {
+  display: flex;
+}
+
+.featured-places .featured-item {
+  width: 100%;
+  height: 100%;
+  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: #fff;
+}
+
+.featured-places .down-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.featured-places .down-content .row {
+  margin-top: auto;
+}
