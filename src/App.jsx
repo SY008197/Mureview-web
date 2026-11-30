@@ -394,24 +394,13 @@ export default function App() {
         </div>
       )}
 
-      {activityLogs.length > 0 && (
-        <div className="container" style={{ marginTop: "8px" }}>
-          <div style={{ padding: "10px 14px", background: "#f8f9fa", borderRadius: "6px", fontSize: "13px" }}>
-            <strong>최근 리뷰 활동 로그 (Observer)</strong>
-            <ul style={{ margin: "6px 0 0", paddingLeft: "18px" }}>
-              {activityLogs.map((log, idx) => (
-                <li key={idx}>{log}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      )}
-
       {user && activeView === "settings" ? (
         <SettingsPage
           onBack={() => handleChangeView("home")}
           reviews={reviews}
           onDeleteReview={handleDeleteReview}
+          activityLogs={activityLogs}
+          onClearLogs={() => setActivityLogs([])}
         />
       ) : (
         <>
