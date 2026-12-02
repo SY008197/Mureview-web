@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from "react";
 import { ReviewSorter, SORT_STRATEGIES } from "../patterns/reviewSortStrategy";
+import { reviewValidationChain } from "../patterns/reviewValidationChain";
 
 function formatRatingScore(score) {
   const numeric = Number(score || 0);
@@ -60,18 +61,15 @@ export default function TrackReviewModal({
     e.preventDefault();
     setFormError("");
 
-    if (!user) {
-      setFormError("로그인 후 리뷰를 작성할 수 있습니다.");
-      return;
-    }
+    const validation = reviewValidationChain.handle({
+      user,
+      hasUserReviewed,
+      rating,
+      comment,
+    });
 
-    if (hasUserReviewed) {
-      setFormError("이미 이 곡에 리뷰를 작성하셨습니다. 중복 작성은 불가능합니다.");
-      return;
-    }
-
-    if (!comment.trim()) {
-      setFormError("한줄평을 입력해주세요.");
+    if (!validation.valid) {
+      setFormError(validation.message);
       return;
     }
 
