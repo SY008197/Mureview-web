@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, useRef } from "react";
 import { authService } from "./services/authService";
 import { accountSettingsManager } from "./services/accountSettingsManager";
 import { musicReviewFacade } from "./patterns/musicReviewFacade";
@@ -38,6 +38,30 @@ function formatRatingScore(score) {
   return Number.isInteger(numeric) ? `${numeric}` : numeric.toFixed(1);
 }
 
+function getLogStorageKey(uid) {
+  return `mureview_activity_logs_${uid}`;
+}
+
+function loadActivityLogs(uid) {
+  if (!uid) return [];
+  try {
+    const saved = localStorage.getItem(getLogStorageKey(uid));
+    const parsed = saved ? JSON.parse(saved) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveActivityLogs(uid, logs) {
+  if (!uid) return;
+  try {
+    localStorage.setItem(getLogStorageKey(uid), JSON.stringify(logs));
+  } catch {
+    // 브라우저 저장소 용량 초과 등 예외 무시
+  }
+}
+
 // Mureview 메인 애플리케이션 컴포넌트 (MusicReviewFacade의 클라이언트)
 export default function App() {
   const [user, setUser] = useState(null);
@@ -66,6 +90,12 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState("");
   const [activityLogs, setActivityLogs] = useState([]);
 
+  const userRef = useRef(null);
+
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
   useEffect(() => {
     const unsubscribe = authService.subscribeAuth((currentUser) => {
       setUser(currentUser);
@@ -75,8 +105,10 @@ export default function App() {
       if (currentUser) {
         setEmail("");
         setPassword("");
+        setActivityLogs(loadActivityLogs(currentUser.uid));
       } else {
         setActiveView("home");
+        setActivityLogs([]); // 화면 상태만 비우고 localStorage는 유지
       }
     });
 
@@ -96,7 +128,13 @@ export default function App() {
     };
 
     const loggerObserver = new ReviewActivityLogger((logText) => {
-      setActivityLogs((prev) => [logText, ...prev].slice(0, 5));
+      setActivityLogs((prev) => {
+        const next = [logText, ...prev].slice(0, 20);
+        if (userRef.current?.uid) {
+          saveActivityLogs(userRef.current.uid, next);
+        }
+        return next;
+      });
     });
 
     const unsubToast = reviewSubject.subscribe(toastObserver);
@@ -276,6 +314,13 @@ export default function App() {
     }
   };
 
+  const handleClearLogs = () => {
+    setActivityLogs([]);
+    if (user?.uid) {
+      localStorage.removeItem(getLogStorageKey(user.uid));
+    }
+  };
+
   const headerDisplayName =
     (profile && profile.displayName) || (user && user.email) || "";
 
@@ -400,7 +445,7 @@ export default function App() {
           reviews={reviews}
           onDeleteReview={handleDeleteReview}
           activityLogs={activityLogs}
-          onClearLogs={() => setActivityLogs([])}
+          onClearLogs={handleClearLogs}
         />
       ) : (
         <>
