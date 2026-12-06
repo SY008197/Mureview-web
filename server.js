@@ -532,7 +532,7 @@ const server = http.createServer(async (req, res) => {
   res.end(JSON.stringify({ error: "Not Found" }));
 });
 
-if (process.argv[1] && process.argv[1].endsWith("server.js")) {
+if (process.env.MUREVIEW_SKIP_LISTEN !== "1") {
   server.listen(PORT, "127.0.0.1", () => {
     console.log(`Music proxy server running on http://127.0.0.1:${PORT}`);
   });
