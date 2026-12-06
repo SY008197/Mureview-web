@@ -6,7 +6,11 @@ import { reviewSubject, ReviewActivityLogger } from "./patterns/reviewObserver";
 import SettingsPage from "./pages/settingsPage";
 import TrackReviewModal from "./components/TrackReviewModal";
 import SearchFilterPanel from "./components/SearchFilterPanel";
-import { ReviewSorter, SORT_STRATEGIES } from "./patterns/reviewSortStrategy";
+import {
+  ReviewSorter,
+  SORT_STRATEGIES,
+  TRACK_SORT_STRATEGIES,
+} from "./patterns/reviewSortStrategy";
 import "./App.css";
 
 const SEARCH_RESULTS_PER_PAGE = 15;
@@ -97,6 +101,7 @@ export default function App() {
   const [searchError, setSearchError] = useState("");
   const [selectedTrack, setSelectedTrack] = useState(null);
   const [currentSearchPage, setCurrentSearchPage] = useState(1);
+  const [searchSortType, setSearchSortType] = useState("default");
 
   // 상세 검색 필터 상태 (Builder + Composite Specification + Caching Proxy)
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -180,6 +185,7 @@ export default function App() {
     setSearchError("");
     setSelectedTrack(null);
     setCurrentSearchPage(1);
+    setSearchSortType("default");
     setIsFilterOpen(false);
     setSearchFilters(INITIAL_SEARCH_FILTERS);
     setMetadataError("");
@@ -244,7 +250,7 @@ export default function App() {
     fetchReviews();
   }, []);
 
-  // 상세 필터를 열었을 때만 현재 검색 결과의 발매 연도·장르를 Caching Proxy로 지연 조회
+  // 상세 필터 오픈 또는 최신순 정렬 시 현재 검색 결과의 발매일·장르를 Caching Proxy로 지연 조회
   const loadSearchResultsMetadata = async (tracksToEnrich) => {
     if (!Array.isArray(tracksToEnrich) || tracksToEnrich.length === 0) {
       return;
@@ -282,6 +288,7 @@ export default function App() {
       setMetadataError("");
       setHasSearched(true);
       setCurrentSearchPage(1);
+      setSearchSortType("default");
       setSearchFilters(INITIAL_SEARCH_FILTERS);
       metadataLoadedBatchRef.current = "";
 
@@ -324,6 +331,15 @@ export default function App() {
     setSearchFilters(INITIAL_SEARCH_FILTERS);
   };
 
+  const handleSearchSortChange = (nextSortType) => {
+    setSearchSortType(nextSortType);
+    setCurrentSearchPage(1);
+    // 최신순(발매일 기준) 선택 시 발매일 메타데이터가 아직 없으면 자동 조회
+    if (nextSortType === "latest" && searchResults.length > 0) {
+      loadSearchResultsMetadata(searchResults);
+    }
+  };
+
   // 리뷰 등록/삭제 시 검색 결과 카드의 평점도 즉시 동기화
   const searchResultsWithRatings = useMemo(
     () => musicReviewFacade.attachRatingsToTracks(searchResults, reviews),
@@ -336,19 +352,27 @@ export default function App() {
     [searchResultsWithRatings, searchFilters]
   );
 
+  // Strategy 패턴으로 검색 결과 정렬 적용
+  const sortedSearchResults = useMemo(() => {
+    const strategy =
+      TRACK_SORT_STRATEGIES[searchSortType] || TRACK_SORT_STRATEGIES.default;
+    const sorter = new ReviewSorter(strategy);
+    return sorter.execute(filteredSearchResults);
+  }, [filteredSearchResults, searchSortType]);
+
   // 페이지당 15곡씩 분할 표시
   const totalSearchPages = Math.max(
     1,
-    Math.ceil(filteredSearchResults.length / SEARCH_RESULTS_PER_PAGE)
+    Math.ceil(sortedSearchResults.length / SEARCH_RESULTS_PER_PAGE)
   );
   const safeSearchPage = Math.min(currentSearchPage, totalSearchPages);
   const paginatedSearchResults = useMemo(() => {
     const startIndex = (safeSearchPage - 1) * SEARCH_RESULTS_PER_PAGE;
-    return filteredSearchResults.slice(
+    return sortedSearchResults.slice(
       startIndex,
       startIndex + SEARCH_RESULTS_PER_PAGE
     );
-  }, [filteredSearchResults, safeSearchPage]);
+  }, [sortedSearchResults, safeSearchPage]);
 
   const handlePageChange = (nextPage) => {
     const clamped = Math.max(1, Math.min(nextPage, totalSearchPages));
@@ -620,14 +644,45 @@ export default function App() {
                     onResetFilters={handleResetFilters}
                     tracks={searchResultsWithRatings}
                     totalCount={searchResultsWithRatings.length}
-                    filteredCount={filteredSearchResults.length}
+                    filteredCount={sortedSearchResults.length}
                     currentPage={safeSearchPage}
                     totalPages={totalSearchPages}
                     isLoadingMetadata={isLoadingMetadata}
                     metadataError={metadataError}
                   />
 
-                  {filteredSearchResults.length === 0 ? (
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: "8px",
+                      justifyContent: "flex-end",
+                      marginTop: "16px",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    {[
+                      { key: "default", label: "기본순" },
+                      { key: "latest", label: "최신순" },
+                      { key: "highRating", label: "별점 높은순" },
+                      { key: "lowRating", label: "별점 낮은순" },
+                      { key: "title", label: "곡 제목순" },
+                    ].map((option) => (
+                      <button
+                        key={option.key}
+                        type="button"
+                        className={`btn ${
+                          searchSortType === option.key
+                            ? "btn-primary"
+                            : "btn-default"
+                        }`}
+                        onClick={() => handleSearchSortChange(option.key)}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {sortedSearchResults.length === 0 ? (
                     <p className="music-search-status">
                       선택한 상세 필터 조건에 맞는 곡이 없습니다. 필터 조건을 완화하거나 초기화해 보세요.
                     </p>

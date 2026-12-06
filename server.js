@@ -35,14 +35,31 @@ function extractSongId(trackId) {
 }
 
 function normalizeMelonImageUrl(rawUrl) {
-  const url = String(rawUrl || "").trim();
+  let url = String(rawUrl || "").replace(/&amp;/g, "&").trim();
   if (!url) return "";
-  const normalized = url.startsWith("//") ? `https:${url}` : url;
-  return normalized.replace(/\/melon\/resize\/\d+/, "/melon/resize/500");
+  if (url.startsWith("//")) {
+    url = `https:${url}`;
+  } else if (url.startsWith("http://")) {
+    url = url.replace(/^http:\/\//i, "https://");
+  }
+  return url.replace(/\/melon\/resize\/\d+/, "/melon/resize/500");
+}
+
+function isAlbumArtworkUrl(url) {
+  if (!url) return false;
+  const lower = url.toLowerCase();
+  return (
+    lower.includes("cdnimg.melon.co.kr") &&
+    lower.includes("/album/images/") &&
+    !lower.includes("noimage") &&
+    !lower.includes("default")
+  );
 }
 
 /**
- * 멜론 곡 상세 HTML에서 발매일(YYYY.MM.DD), 발매 연도(YYYY), 장르, 앨범 커버 URL을 파싱합니다.
+ * 멜론 곡 상세 HTML에서 발매일(YYYY.MM.DD), 발매 연도(YYYY), 장르, 실제 앨범 커버 URL을 파싱합니다.
+ * 멜론 로고(og:image)나 헤더 썸네일 등 무관한 이미지를 잘못 가져오지 않도록
+ * `/album/images/` 경로가 포함된 실제 앨범 커버만 추출합니다.
  */
 export function parseMelonSongMetadata(html) {
   const source = String(html || "");
@@ -54,28 +71,35 @@ export function parseMelonSongMetadata(html) {
     /<dt[^>]*>\s*장르\s*<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/i
   );
 
-  // og:image (속성 순서 무관) -> .thumb 내 img -> 앨범 이미지 CDN URL 순으로 커버 추출
+  // 1순위: 곡 상세 대표 앨범 커버 영역(image_typeAll) 내 /album/images/ URL
+  const imageTypeAllMatch = source.match(
+    /class=["'][^"']*image_typeAll[^"']*["'][^>]*>[\s\S]*?<img[^>]+src=["']([^"']*\/album\/images\/[^"']+)["']/i
+  );
+
+  // 2순위: HTML 내 cdnimg.melon.co.kr의 /album/images/ URL
+  const cdnAlbumMatches =
+    source.match(/(?:https?:)?\/\/cdnimg\.melon\.co\.kr\/[^"'\s<>)]*\/album\/images\/[^"'\s<>)]+/gi) || [];
+  const validCdnAlbumUrl = cdnAlbumMatches
+    .map(normalizeMelonImageUrl)
+    .find(isAlbumArtworkUrl);
+
+  // 3순위: og:image (실제 /album/images/ URL인 경우만 채택)
   const ogImageMatch =
     source.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
     source.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
-  const thumbImgMatch = source.match(
-    /<div[^>]+class=["'][^"']*thumb[^"']*["'][^>]*>[\s\S]*?<img[^>]+src=["']([^"']+)["']/i
-  );
-  const cdnImgMatch = source.match(
-    /https?:\/\/cdnimg\.melon\.co\.kr\/cm\d?\/album\/images\/[^"'\s)]+/i
-  );
+  const normalizedOg = ogImageMatch ? normalizeMelonImageUrl(ogImageMatch[1]) : "";
+
+  const candidates = [
+    imageTypeAllMatch ? normalizeMelonImageUrl(imageTypeAllMatch[1]) : "",
+    validCdnAlbumUrl || "",
+    isAlbumArtworkUrl(normalizedOg) ? normalizedOg : "",
+  ];
+  const artworkUrl = candidates.find(isAlbumArtworkUrl) || "";
 
   const releaseDate = releaseDateMatch ? cleanText(releaseDateMatch[1]) : "";
   const yearMatch = releaseDate.match(/\b(19|20)\d{2}\b/);
   const releaseYear = yearMatch ? Number(yearMatch[0]) : null;
   const genre = genreMatch ? cleanText(genreMatch[1]) : "";
-
-  const rawArtwork =
-    (ogImageMatch && ogImageMatch[1]) ||
-    (thumbImgMatch && thumbImgMatch[1]) ||
-    (cdnImgMatch && cdnImgMatch[0]) ||
-    "";
-  const artworkUrl = normalizeMelonImageUrl(rawArtwork);
 
   return {
     releaseDate,
@@ -204,7 +228,7 @@ class MelonMetadataCachingProxy {
   async _fetchSingleFromMelon(songId) {
     const url = `https://www.melon.com/song/detail.htm?songId=${encodeURIComponent(songId)}`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
+    const timer = setTimeout(() => controller.abort(), 8000);
 
     try {
       const res = await fetch(url, {
@@ -427,6 +451,11 @@ async function searchMelon(query) {
     }
   }
 
+  const coverCount = merged.filter(
+    (track) => track.artworkUrl && track.artworkUrl !== DEFAULT_ARTWORK_URL
+  ).length;
+  console.log(`[search:melon] "${query}" -> ${merged.length}건 (앨범 커버 ${coverCount}/${merged.length})`);
+
   return merged.slice(0, MAX_SEARCH_RESULTS);
 }
 
@@ -443,7 +472,6 @@ const server = http.createServer(async (req, res) => {
 
     try {
       const tracks = await searchMelon(q);
-      console.log(`[search:melon] "${q}" -> ${tracks.length}건`);
 
       res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
       res.end(JSON.stringify({ results: tracks }));
