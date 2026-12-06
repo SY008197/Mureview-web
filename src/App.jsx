@@ -5,8 +5,23 @@ import { musicReviewFacade } from "./patterns/musicReviewFacade";
 import { reviewSubject, ReviewActivityLogger } from "./patterns/reviewObserver";
 import SettingsPage from "./pages/settingsPage";
 import TrackReviewModal from "./components/TrackReviewModal";
-import { ReviewSorter, SORT_STRATEGIES } from "./patterns/reviewSortStrategy";
+import SearchFilterPanel from "./components/SearchFilterPanel";
+import {
+  ReviewSorter,
+  SORT_STRATEGIES,
+  TRACK_SORT_STRATEGIES,
+} from "./patterns/reviewSortStrategy";
 import "./App.css";
+
+const SEARCH_RESULTS_PER_PAGE = 15;
+
+const INITIAL_SEARCH_FILTERS = {
+  yearFrom: "",
+  yearTo: "",
+  genre: "",
+  album: "",
+  minRating: 0,
+};
 
 // Firebase 로그인/회원가입 에러 코드별 사용자 안내 메시지
 const AUTH_ERROR_MESSAGES = {
@@ -85,6 +100,15 @@ export default function App() {
   const [hasSearched, setHasSearched] = useState(false);
   const [searchError, setSearchError] = useState("");
   const [selectedTrack, setSelectedTrack] = useState(null);
+  const [currentSearchPage, setCurrentSearchPage] = useState(1);
+  const [searchSortType, setSearchSortType] = useState("default");
+
+  // 상세 검색 필터 상태 (Builder + Composite Specification + Caching Proxy)
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [searchFilters, setSearchFilters] = useState(INITIAL_SEARCH_FILTERS);
+  const [isLoadingMetadata, setIsLoadingMetadata] = useState(false);
+  const [metadataError, setMetadataError] = useState("");
+  const metadataLoadedBatchRef = useRef("");
 
   // 옵저버 패턴 알림 및 활동 로그 상태
   const [toastMessage, setToastMessage] = useState("");
@@ -160,6 +184,12 @@ export default function App() {
     setHasSearched(false);
     setSearchError("");
     setSelectedTrack(null);
+    setCurrentSearchPage(1);
+    setSearchSortType("default");
+    setIsFilterOpen(false);
+    setSearchFilters(INITIAL_SEARCH_FILTERS);
+    setMetadataError("");
+    metadataLoadedBatchRef.current = "";
   };
 
   const handleLogin = async () => {
@@ -220,7 +250,33 @@ export default function App() {
     fetchReviews();
   }, []);
 
-  // Facade를 통해 멜론 검색 + 곡별 평점(미등록 곡 0점 초기화) 조회
+  // 상세 필터 오픈 또는 최신순 정렬 시 현재 검색 결과의 발매일·장르를 Caching Proxy로 지연 조회
+  const loadSearchResultsMetadata = async (tracksToEnrich) => {
+    if (!Array.isArray(tracksToEnrich) || tracksToEnrich.length === 0) {
+      return;
+    }
+
+    const batchKey = tracksToEnrich.map((t) => t.id).join(",");
+    if (metadataLoadedBatchRef.current === batchKey) {
+      return;
+    }
+
+    try {
+      setIsLoadingMetadata(true);
+      setMetadataError("");
+      const enriched = await musicReviewFacade.enrichTracksWithMetadata(tracksToEnrich);
+      metadataLoadedBatchRef.current = batchKey;
+      setSearchResults(enriched);
+    } catch (err) {
+      setMetadataError(
+        err.message || "연도·장르 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요."
+      );
+    } finally {
+      setIsLoadingMetadata(false);
+    }
+  };
+
+  // Facade를 통해 멜론 검색(최대 30곡) + 곡별 평점(미등록 곡 0점 초기화) 조회
   const handleSearch = async (e) => {
     e.preventDefault();
     const query = searchTerm.trim();
@@ -229,13 +285,23 @@ export default function App() {
     try {
       setIsSearching(true);
       setSearchError("");
+      setMetadataError("");
       setHasSearched(true);
+      setCurrentSearchPage(1);
+      setSearchSortType("default");
+      setSearchFilters(INITIAL_SEARCH_FILTERS);
+      metadataLoadedBatchRef.current = "";
 
       const results = await musicReviewFacade.searchTracksWithRatings(
         query,
         reviews
       );
       setSearchResults(results);
+
+      // 상세 필터 패널이 이미 열려 있는 상태에서 재검색한 경우 메타데이터 자동 갱신
+      if (isFilterOpen && results.length > 0) {
+        loadSearchResultsMetadata(results);
+      }
     } catch (err) {
       setSearchError("노래 검색 중 오류가 발생했습니다: " + err.message);
       setSearchResults([]);
@@ -244,11 +310,74 @@ export default function App() {
     }
   };
 
+  const handleToggleFilterPanel = () => {
+    const nextOpen = !isFilterOpen;
+    setIsFilterOpen(nextOpen);
+    if (nextOpen && searchResults.length > 0) {
+      loadSearchResultsMetadata(searchResults);
+    }
+  };
+
+  const handleChangeFilter = (field, value) => {
+    setCurrentSearchPage(1);
+    setSearchFilters((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
+  };
+
+  const handleResetFilters = () => {
+    setCurrentSearchPage(1);
+    setSearchFilters(INITIAL_SEARCH_FILTERS);
+  };
+
+  const handleSearchSortChange = (nextSortType) => {
+    setSearchSortType(nextSortType);
+    setCurrentSearchPage(1);
+    // 최신순(발매일 기준) 선택 시 발매일 메타데이터가 아직 없으면 자동 조회
+    if (nextSortType === "latest" && searchResults.length > 0) {
+      loadSearchResultsMetadata(searchResults);
+    }
+  };
+
   // 리뷰 등록/삭제 시 검색 결과 카드의 평점도 즉시 동기화
   const searchResultsWithRatings = useMemo(
     () => musicReviewFacade.attachRatingsToTracks(searchResults, reviews),
     [searchResults, reviews]
   );
+
+  // Builder + Composite Specification 패턴으로 상세 검색 필터 적용
+  const filteredSearchResults = useMemo(
+    () => musicReviewFacade.filterTracks(searchResultsWithRatings, searchFilters),
+    [searchResultsWithRatings, searchFilters]
+  );
+
+  // Strategy 패턴으로 검색 결과 정렬 적용
+  const sortedSearchResults = useMemo(() => {
+    const strategy =
+      TRACK_SORT_STRATEGIES[searchSortType] || TRACK_SORT_STRATEGIES.default;
+    const sorter = new ReviewSorter(strategy);
+    return sorter.execute(filteredSearchResults);
+  }, [filteredSearchResults, searchSortType]);
+
+  // 페이지당 15곡씩 분할 표시
+  const totalSearchPages = Math.max(
+    1,
+    Math.ceil(sortedSearchResults.length / SEARCH_RESULTS_PER_PAGE)
+  );
+  const safeSearchPage = Math.min(currentSearchPage, totalSearchPages);
+  const paginatedSearchResults = useMemo(() => {
+    const startIndex = (safeSearchPage - 1) * SEARCH_RESULTS_PER_PAGE;
+    return sortedSearchResults.slice(
+      startIndex,
+      startIndex + SEARCH_RESULTS_PER_PAGE
+    );
+  }, [sortedSearchResults, safeSearchPage]);
+
+  const handlePageChange = (nextPage) => {
+    const clamped = Math.max(1, Math.min(nextPage, totalSearchPages));
+    setCurrentSearchPage(clamped);
+  };
 
   // 선택된 곡의 팝업용 리뷰 요약 정보 계산
   const selectedTrackReviewSummary = useMemo(() => {
@@ -267,7 +396,6 @@ export default function App() {
     );
   }, [selectedTrack, reviews, user]);
 
-  // 
   const [sortType, setSortType] = useState("latest");
   const sortedReviews = useMemo(() => {
     const sorter = new ReviewSorter(SORT_STRATEGIES[sortType]);
@@ -507,83 +635,201 @@ export default function App() {
                 )}
 
               {!isSearching && searchResultsWithRatings.length > 0 && (
-                <div className="music-results-grid">
-                  {searchResultsWithRatings.map((track) => (
-                    <div className="music-result-card" key={track.id}>
-                      <img
-                        className="music-result-cover"
-                        src={track.artworkUrl}
-                        alt={track.trackName}
-                        referrerPolicy="no-referrer"
-                      />
-                      <div className="music-result-info">
-                        <h4
-                          className="music-result-title"
-                          title={track.trackName}
-                        >
-                          {track.trackName}
-                        </h4>
-                        <p
-                          className="music-result-artist"
-                          title={track.artistName}
-                        >
-                          {track.artistName}
-                        </p>
-                        <p
-                          className="music-result-album"
-                          title={track.albumName}
-                        >
-                          {track.albumName}
-                        </p>
+                <>
+                  <SearchFilterPanel
+                    isOpen={isFilterOpen}
+                    onToggle={handleToggleFilterPanel}
+                    filters={searchFilters}
+                    onChangeFilter={handleChangeFilter}
+                    onResetFilters={handleResetFilters}
+                    tracks={searchResultsWithRatings}
+                    totalCount={searchResultsWithRatings.length}
+                    filteredCount={sortedSearchResults.length}
+                    currentPage={safeSearchPage}
+                    totalPages={totalSearchPages}
+                    isLoadingMetadata={isLoadingMetadata}
+                    metadataError={metadataError}
+                  />
 
-                        <div className="music-result-rating">
-                          <span className="review-star-icon">★</span>
-                          <span className="music-result-rating-score">
-                            {formatRatingScore(track.averageRating)}점
-                          </span>
-                          <span className="music-result-rating-count">
-                            ({track.reviewCount})
-                          </span>
-                        </div>
+                  <div
+                    style={{
+                      display: "flex",
+                      gap: "8px",
+                      justifyContent: "flex-end",
+                      marginTop: "16px",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    {[
+                      { key: "default", label: "기본순" },
+                      { key: "latest", label: "최신순" },
+                      { key: "highRating", label: "별점 높은순" },
+                      { key: "lowRating", label: "별점 낮은순" },
+                      { key: "title", label: "곡 제목순" },
+                    ].map((option) => (
+                      <button
+                        key={option.key}
+                        type="button"
+                        className={`btn ${
+                          searchSortType === option.key
+                            ? "btn-primary"
+                            : "btn-default"
+                        }`}
+                        onClick={() => handleSearchSortChange(option.key)}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
 
-                        <div className="music-card-actions">
-                          {track.musicUrl && (
-                            <a
-                              className="music-ytm-link"
-                              style={{ backgroundColor: "#4883ff" }}
-                              href={track.musicUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              음원 정보 보기
-                            </a>
-                          )}
+                  {sortedSearchResults.length === 0 ? (
+                    <p className="music-search-status">
+                      선택한 상세 필터 조건에 맞는 곡이 없습니다. 필터 조건을 완화하거나 초기화해 보세요.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="music-results-grid">
+                        {paginatedSearchResults.map((track) => (
+                          <div className="music-result-card" key={track.id}>
+                            <img
+                              className="music-result-cover"
+                              src={track.artworkUrl}
+                              alt={track.trackName}
+                              referrerPolicy="no-referrer"
+                            />
+                            <div className="music-result-info">
+                              <h4
+                                className="music-result-title"
+                                title={track.trackName}
+                              >
+                                {track.trackName}
+                              </h4>
+                              <p
+                                className="music-result-artist"
+                                title={track.artistName}
+                              >
+                                {track.artistName}
+                              </p>
+                              <p
+                                className="music-result-album"
+                                title={track.albumName}
+                              >
+                                {track.albumName}
+                              </p>
+
+                              {(track.releaseYear || track.genre) && (
+                                <div className="music-result-meta-tags">
+                                  {track.releaseYear && (
+                                    <span className="music-meta-tag">
+                                      {track.releaseYear}년
+                                    </span>
+                                  )}
+                                  {track.genre && (
+                                    <span
+                                      className="music-meta-tag"
+                                      title={track.genre}
+                                    >
+                                      {track.genre}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+
+                              <div className="music-result-rating">
+                                <span className="review-star-icon">★</span>
+                                <span className="music-result-rating-score">
+                                  {formatRatingScore(track.averageRating)}점
+                                </span>
+                                <span className="music-result-rating-count">
+                                  ({track.reviewCount})
+                                </span>
+                              </div>
+
+                              <div className="music-card-actions">
+                                {track.musicUrl && (
+                                  <a
+                                    className="music-ytm-link"
+                                    style={{ backgroundColor: "#4883ff" }}
+                                    href={track.musicUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                  >
+                                    음원 정보 보기
+                                  </a>
+                                )}
+                                <button
+                                  type="button"
+                                  className="music-review-btn"
+                                  onClick={() => setSelectedTrack(track)}
+                                >
+                                  <svg
+                                    width="15"
+                                    height="15"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2.2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    aria-hidden="true"
+                                  >
+                                    <path d="M12 20h9" />
+                                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                                  </svg>
+                                  <span>리뷰 작성</span>
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {totalSearchPages > 1 && (
+                        <nav
+                          className="search-pagination"
+                          aria-label="검색 결과 페이지 이동"
+                        >
                           <button
                             type="button"
-                            className="music-review-btn"
-                            onClick={() => setSelectedTrack(track)}
+                            className="search-page-btn"
+                            disabled={safeSearchPage <= 1}
+                            onClick={() => handlePageChange(safeSearchPage - 1)}
                           >
-                            <svg
-                              width="15"
-                              height="15"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2.2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              aria-hidden="true"
-                            >
-                              <path d="M12 20h9" />
-                              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                            </svg>
-                            <span>리뷰 작성</span>
+                            이전
                           </button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+
+                          {Array.from(
+                            { length: totalSearchPages },
+                            (_, idx) => idx + 1
+                          ).map((pageNum) => (
+                            <button
+                              key={pageNum}
+                              type="button"
+                              className={`search-page-btn ${
+                                safeSearchPage === pageNum ? "active" : ""
+                              }`}
+                              aria-current={
+                                safeSearchPage === pageNum ? "page" : undefined
+                              }
+                              onClick={() => handlePageChange(pageNum)}
+                            >
+                              {pageNum}
+                            </button>
+                          ))}
+
+                          <button
+                            type="button"
+                            className="search-page-btn"
+                            disabled={safeSearchPage >= totalSearchPages}
+                            onClick={() => handlePageChange(safeSearchPage + 1)}
+                          >
+                            다음
+                          </button>
+                        </nav>
+                      )}
+                    </>
+                  )}
+                </>
               )}
             </div>
           </section>
@@ -620,7 +866,8 @@ export default function App() {
                         type="button"
                         className={`btn ${sortType === option.key ? "btn-primary" : "btn-default"}`}
                         onClick={() => setSortType(option.key)}
-                      >                          {option.label}
+                      >
+                        {option.label}
                       </button>
                     ))}
                   </div>

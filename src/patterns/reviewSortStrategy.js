@@ -5,6 +5,31 @@ function getTimeValue(createdAt) {
   return new Date(createdAt).getTime() || 0;
 }
 
+function getReleaseDateValue(track) {
+  const dateStr = String(track?.releaseDate || "").trim();
+  if (dateStr) {
+    const digits = dateStr.replace(/\D/g, "");
+    if (digits.length >= 8) {
+      return Number(digits.slice(0, 8));
+    }
+    if (digits.length >= 6) {
+      return Number(digits.slice(0, 6)) * 100;
+    }
+    if (digits.length >= 4) {
+      return Number(digits.slice(0, 4)) * 10000;
+    }
+  }
+  const year = Number(track?.releaseYear);
+  if (Number.isInteger(year) && year > 0) {
+    return year * 10000;
+  }
+  return 0;
+}
+
+// =========================================
+// 리뷰 목록 정렬 전략 (홈 · 마이페이지 · 모달)
+// =========================================
+
 // 1. ConcreteStrategy 1: 최신순
 export class LatestSortStrategy {
   sort(reviews) {
@@ -37,7 +62,53 @@ export class TitleSortStrategy {
   }
 }
 
-// 5. Context: 주입된 전략(Strategy)에 따라 정렬을 위임 실행
+// =========================================
+// 검색 결과(트랙) 정렬 전략
+// =========================================
+
+export class DefaultTrackSortStrategy {
+  sort(tracks) {
+    return [...tracks];
+  }
+}
+
+export class TrackLatestSortStrategy {
+  sort(tracks) {
+    return [...tracks].sort(
+      (a, b) => getReleaseDateValue(b) - getReleaseDateValue(a)
+    );
+  }
+}
+
+export class TrackHighRatingSortStrategy {
+  sort(tracks) {
+    return [...tracks].sort((a, b) => {
+      const diff = Number(b.averageRating || 0) - Number(a.averageRating || 0);
+      if (diff !== 0) return diff;
+      return Number(b.reviewCount || 0) - Number(a.reviewCount || 0);
+    });
+  }
+}
+
+export class TrackLowRatingSortStrategy {
+  sort(tracks) {
+    return [...tracks].sort((a, b) => {
+      const diff = Number(a.averageRating || 0) - Number(b.averageRating || 0);
+      if (diff !== 0) return diff;
+      return Number(b.reviewCount || 0) - Number(a.reviewCount || 0);
+    });
+  }
+}
+
+export class TrackTitleSortStrategy {
+  sort(tracks) {
+    return [...tracks].sort((a, b) =>
+      String(a.trackName || "").localeCompare(String(b.trackName || ""), "ko")
+    );
+  }
+}
+
+// Context: 주입된 전략(Strategy)에 따라 정렬을 위임 실행
 export class ReviewSorter {
   constructor(strategy = new LatestSortStrategy()) {
     this.strategy = strategy;
@@ -45,13 +116,13 @@ export class ReviewSorter {
 
   setStrategy(strategy) {
     if (typeof strategy?.sort !== "function") {
-      throw new Error("정렬 전략 객체는 sort(reviews) 메서드를 가져야 합니다.");
+      throw new Error("정렬 전략 객체는 sort(items) 메서드를 가져야 합니다.");
     }
     this.strategy = strategy;
   }
 
-  execute(reviews) {
-    return this.strategy.sort(reviews);
+  execute(items) {
+    return this.strategy.sort(items);
   }
 }
 
@@ -61,4 +132,12 @@ export const SORT_STRATEGIES = {
   highRating: new HighRatingSortStrategy(),
   lowRating: new LowRatingSortStrategy(),
   title: new TitleSortStrategy(),
+};
+
+export const TRACK_SORT_STRATEGIES = {
+  default: new DefaultTrackSortStrategy(),
+  latest: new TrackLatestSortStrategy(),
+  highRating: new TrackHighRatingSortStrategy(),
+  lowRating: new TrackLowRatingSortStrategy(),
+  title: new TrackTitleSortStrategy(),
 };
