@@ -23,6 +23,8 @@ export default function SearchFilterPanel({
   tracks = [],
   totalCount = 0,
   filteredCount = 0,
+  currentPage = 1,
+  totalPages = 1,
   isLoadingMetadata = false,
   metadataError = "",
 }) {
@@ -68,6 +70,11 @@ export default function SearchFilterPanel({
         <div className="search-filter-summary">
           검색 결과 <strong>{totalCount}곡</strong> 중{" "}
           <strong>{filteredCount}곡</strong> 표시
+          {totalPages > 1 && (
+            <span className="search-filter-page-info">
+              {" "}({currentPage} / {totalPages} 페이지)
+            </span>
+          )}
         </div>
         <div className="search-filter-toolbar-actions">
           {activeFilterCount > 0 && (

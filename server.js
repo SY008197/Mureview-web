@@ -4,11 +4,13 @@ const PORT = process.env.PORT || 4000;
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-const MAX_METADATA_IDS_PER_REQUEST = 12;
+const DEFAULT_ARTWORK_URL = "/img/featured_item_1.jpg";
+const MAX_SEARCH_RESULTS = 30;
+const MAX_METADATA_IDS_PER_REQUEST = 30;
 const METADATA_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24시간 (발매일·장르는 거의 변하지 않음)
 const METADATA_CACHE_MAX_SIZE = 1000;
-const METADATA_CONCURRENCY = 3;
-const METADATA_BATCH_DELAY_MS = 120;
+const METADATA_CONCURRENCY = 6;
+const METADATA_BATCH_DELAY_MS = 60;
 
 function cleanText(text) {
   return String(text || "")
@@ -32,8 +34,15 @@ function extractSongId(trackId) {
   return match ? match[1] : null;
 }
 
+function normalizeMelonImageUrl(rawUrl) {
+  const url = String(rawUrl || "").trim();
+  if (!url) return "";
+  const normalized = url.startsWith("//") ? `https:${url}` : url;
+  return normalized.replace(/\/melon\/resize\/\d+/, "/melon/resize/500");
+}
+
 /**
- * 멜론 곡 상세 HTML에서 발매일(YYYY.MM.DD), 발매 연도(YYYY), 장르를 파싱합니다.
+ * 멜론 곡 상세 HTML에서 발매일(YYYY.MM.DD), 발매 연도(YYYY), 장르, 앨범 커버 URL을 파싱합니다.
  */
 export function parseMelonSongMetadata(html) {
   const source = String(html || "");
@@ -45,16 +54,100 @@ export function parseMelonSongMetadata(html) {
     /<dt[^>]*>\s*장르\s*<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/i
   );
 
+  // og:image (속성 순서 무관) -> .thumb 내 img -> 앨범 이미지 CDN URL 순으로 커버 추출
+  const ogImageMatch =
+    source.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+    source.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+  const thumbImgMatch = source.match(
+    /<div[^>]+class=["'][^"']*thumb[^"']*["'][^>]*>[\s\S]*?<img[^>]+src=["']([^"']+)["']/i
+  );
+  const cdnImgMatch = source.match(
+    /https?:\/\/cdnimg\.melon\.co\.kr\/cm\d?\/album\/images\/[^"'\s)]+/i
+  );
+
   const releaseDate = releaseDateMatch ? cleanText(releaseDateMatch[1]) : "";
   const yearMatch = releaseDate.match(/\b(19|20)\d{2}\b/);
   const releaseYear = yearMatch ? Number(yearMatch[0]) : null;
   const genre = genreMatch ? cleanText(genreMatch[1]) : "";
 
+  const rawArtwork =
+    (ogImageMatch && ogImageMatch[1]) ||
+    (thumbImgMatch && thumbImgMatch[1]) ||
+    (cdnImgMatch && cdnImgMatch[0]) ||
+    "";
+  const artworkUrl = normalizeMelonImageUrl(rawArtwork);
+
   return {
     releaseDate,
     releaseYear,
     genre,
+    artworkUrl,
   };
+}
+
+/**
+ * 멜론 곡 검색 페이지(search/song/index.htm) HTML에서 곡 목록을 파싱합니다.
+ * keyword/index.json 결과가 30곡 미만일 때 부족분을 보충하는 데 사용합니다.
+ */
+export function parseMelonSongSearchHtml(html, limit = MAX_SEARCH_RESULTS) {
+  const source = String(html || "");
+  const tbodyMatch = source.match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/i);
+  const rowsHtml = tbodyMatch ? tbodyMatch[1] : source;
+  const rowMatches = rowsHtml.match(/<tr\b[\s\S]*?<\/tr>/gi) || [];
+
+  const tracks = [];
+  const seenIds = new Set();
+
+  for (const row of rowMatches) {
+    if (tracks.length >= limit) break;
+
+    const idMatch =
+      row.match(/name=["']input_check["'][^>]*value=["'](\d+)["']/i) ||
+      row.match(/value=["'](\d+)["'][^>]*name=["']input_check["']/i) ||
+      row.match(/playSong\([^)]*,\s*['"]?(\d+)['"]?\s*\)/i);
+
+    if (!idMatch) continue;
+    const songId = idMatch[1];
+    if (seenIds.has(songId)) continue;
+
+    const titleMatch =
+      row.match(/<a[^>]+class=["'][^"']*fc_gray[^"']*["'][^>]*>([\s\S]*?)<\/a>/i) ||
+      row.match(/<a[^>]+playSong\([^)]*\)[^>]*>([\s\S]*?)<\/a>/i);
+    const artistBlockMatch = row.match(
+      /<div[^>]+id=["']artistName["'][^>]*>([\s\S]*?)<\/div>/i
+    );
+    const albumMatch = row.match(
+      /<a[^>]+goAlbumDetail\([^)]*\)[^>]*>([\s\S]*?)<\/a>/i
+    );
+
+    const trackName = titleMatch ? cleanText(titleMatch[1]) : "";
+    let artistName = "";
+    if (artistBlockMatch) {
+      const artistLinks = Array.from(
+        artistBlockMatch[1].matchAll(/<a[^>]*>([\s\S]*?)<\/a>/gi),
+        (m) => cleanText(m[1])
+      ).filter(Boolean);
+      artistName =
+        artistLinks.length > 0
+          ? Array.from(new Set(artistLinks)).join(", ")
+          : cleanText(artistBlockMatch[1]);
+    }
+    const albumName = albumMatch ? cleanText(albumMatch[1]) : "";
+
+    if (!trackName) continue;
+
+    seenIds.add(songId);
+    tracks.push({
+      id: `melon-${songId}`,
+      trackName,
+      artistName: artistName || "아티스트 정보 없음",
+      albumName,
+      artworkUrl: DEFAULT_ARTWORK_URL,
+      musicUrl: `https://www.melon.com/song/detail.htm?songId=${songId}`,
+    });
+  }
+
+  return tracks;
 }
 
 /**
@@ -147,15 +240,14 @@ class MelonMetadataCachingProxy {
 
     const promise = this._fetchSingleFromMelon(songId)
       .then((metadata) => {
-        // 유의미한 메타데이터를 얻었을 때만 장시간 캐시 (일시 오류 시 재시도 허용)
-        if (metadata.releaseYear !== null || metadata.genre) {
+        if (metadata.releaseYear !== null || metadata.genre || metadata.artworkUrl) {
           this._setCache(songId, metadata);
         }
         return metadata;
       })
       .catch((err) => {
         console.warn(`[metadata:melon warn] songId=${songId}:`, err.message);
-        return { releaseDate: "", releaseYear: null, genre: "" };
+        return { releaseDate: "", releaseYear: null, genre: "", artworkUrl: "" };
       })
       .finally(() => {
         this._inFlight.delete(songId);
@@ -182,7 +274,6 @@ class MelonMetadataCachingProxy {
       }
     }
 
-    // 동시성 제한(최대 3건씩 배치 실행)으로 멜론 서버 부하 및 차단 위험 완화
     for (let i = 0; i < uncachedPairs.length; i += this._concurrency) {
       const batch = uncachedPairs.slice(i, i + this._concurrency);
       const batchResults = await Promise.all(
@@ -208,10 +299,9 @@ class MelonMetadataCachingProxy {
 const melonMetadataProxy = new MelonMetadataCachingProxy();
 
 /**
- * 멜론(Melon) 단일 기준 음원 검색
- * 모든 트랙의 고유 식별자를 `melon-${SONGID}`로 고정합니다.
+ * 1차 검색: 멜론 자동완성 JSON API (앨범 커버 포함)
  */
-async function searchMelon(query) {
+async function searchMelonKeyword(query) {
   const url = `https://www.melon.com/search/keyword/index.json?query=${encodeURIComponent(query)}`;
 
   const res = await fetch(url, {
@@ -235,12 +325,9 @@ async function searchMelon(query) {
 
   return songs
     .filter((item) => item && item.SONGID)
-    .slice(0, 12)
+    .slice(0, MAX_SEARCH_RESULTS)
     .map((item) => {
-      const rawImg = item.ALBUMIMG || "";
-      const artworkUrl = rawImg
-        ? rawImg.replace(/\/melon\/resize\/\d+/, "/melon/resize/500")
-        : "/img/featured_item_1.jpg";
+      const artworkUrl = normalizeMelonImageUrl(item.ALBUMIMG) || DEFAULT_ARTWORK_URL;
 
       return {
         id: `melon-${item.SONGID}`,
@@ -251,6 +338,96 @@ async function searchMelon(query) {
         musicUrl: `https://www.melon.com/song/detail.htm?songId=${item.SONGID}`,
       };
     });
+}
+
+/**
+ * 2차 보충 검색: keyword/index.json 결과가 30곡 미만일 때
+ * 멜론 곡 검색 페이지(search/song/index.htm)에서 최대 30곡까지 보충합니다.
+ */
+async function searchMelonSongPage(query, limit = MAX_SEARCH_RESULTS) {
+  const url = `https://www.melon.com/search/song/index.htm?q=${encodeURIComponent(query)}&section=&searchGnbYn=Y&kkoSpl=Y&kkoDpType=`;
+
+  const res = await fetch(url, {
+    headers: {
+      "User-Agent": USER_AGENT,
+      Referer: "https://www.melon.com/",
+      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8",
+    },
+  });
+
+  if (!res.ok) {
+    throw new Error(`Melon 곡 검색 페이지 요청 실패 (${res.status})`);
+  }
+
+  const html = await res.text();
+  return parseMelonSongSearchHtml(html, limit);
+}
+
+/**
+ * 멜론(Melon) 단일 기준 음원 검색 (최대 30곡)
+ * - 12곡을 넘어 보충된 곡들도 실제 앨범 커버를 즉시 표시할 수 있도록
+ *   같은 앨범 커버 재사용 + Caching Proxy로 누락된 커버/메타데이터를 채워 반환합니다.
+ */
+async function searchMelon(query) {
+  const primaryTracks = await searchMelonKeyword(query);
+
+  if (primaryTracks.length >= MAX_SEARCH_RESULTS) {
+    return primaryTracks.slice(0, MAX_SEARCH_RESULTS);
+  }
+
+  const merged = [...primaryTracks];
+  const seenIds = new Set(primaryTracks.map((track) => track.id));
+  const albumCoverMap = new Map();
+
+  for (const track of primaryTracks) {
+    if (track.albumName && track.artworkUrl && track.artworkUrl !== DEFAULT_ARTWORK_URL) {
+      albumCoverMap.set(track.albumName.toLowerCase(), track.artworkUrl);
+    }
+  }
+
+  try {
+    const extraTracks = await searchMelonSongPage(query, MAX_SEARCH_RESULTS);
+    for (const track of extraTracks) {
+      if (merged.length >= MAX_SEARCH_RESULTS) break;
+      if (seenIds.has(track.id)) continue;
+      seenIds.add(track.id);
+
+      const reusedCover = track.albumName
+        ? albumCoverMap.get(track.albumName.toLowerCase())
+        : "";
+      merged.push({
+        ...track,
+        artworkUrl: reusedCover || track.artworkUrl,
+      });
+    }
+  } catch (err) {
+    console.warn("[search:melon supplement warn]", err.message);
+  }
+
+  // 앨범 커버가 기본 이미지인 보충 곡들은 Caching Proxy를 통해 실제 커버 및 메타데이터 보충
+  const missingCoverIds = merged
+    .filter((track) => !track.artworkUrl || track.artworkUrl === DEFAULT_ARTWORK_URL)
+    .map((track) => track.id);
+
+  if (missingCoverIds.length > 0) {
+    const metadataMap = await melonMetadataProxy.getMetadataBatch(missingCoverIds);
+    for (let i = 0; i < merged.length; i += 1) {
+      const track = merged[i];
+      const meta = metadataMap[track.id];
+      if (!meta) continue;
+
+      merged[i] = {
+        ...track,
+        artworkUrl: meta.artworkUrl || track.artworkUrl || DEFAULT_ARTWORK_URL,
+        releaseDate: meta.releaseDate || track.releaseDate || "",
+        releaseYear: meta.releaseYear ?? track.releaseYear ?? null,
+        genre: meta.genre || track.genre || "",
+      };
+    }
+  }
+
+  return merged.slice(0, MAX_SEARCH_RESULTS);
 }
 
 const server = http.createServer(async (req, res) => {
