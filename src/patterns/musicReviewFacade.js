@@ -8,13 +8,13 @@ import { trackMetadataProxy } from "./trackMetadataProxy";
  * [Facade Pattern]
  * MusicReviewFacade
  *
- * 복잡한 하위 서브시스템들(음원 검색 API, 메타데이터 캐싱 프록시, 검색 필터 빌더/명세,
+ * 복잡한 하위 서브시스템들(음원 검색 API, 메타데이터/상세정보 캐싱 프록시, 검색 필터 빌더/명세,
  * 계정 프로필 싱글톤, 리뷰 팩토리, Firestore 리포지토리)을
- * 하나의 단순한 인터페이스로 감싸 UI 클라이언트(App.jsx)와의 결합도를 낮춥니다.
+ * 하나의 단순한 인터페이스로 감싸 UI 클라이언트(App.jsx, TrackDetailPage.jsx)와의 결합도를 낮춥니다.
  *
  * 캡슐화하는 서브시스템:
  *  1. 멜론 검색 API (/api/search)
- *  2. trackMetadataProxy (발매 연도·장르 지연 조회 및 캐싱 프록시)
+ *  2. trackMetadataProxy (발매 연도·장르·상세 정보 지연 조회 및 캐싱 프록시)
  *  3. TrackFilterBuilder + TrackSpecification (다중 조건 검색 필터)
  *  4. accountSettingsManager (로그인 사용자 프로필 싱글톤)
  *  5. ReviewFactory (리뷰 및 평점 요약 객체 생성 팩토리)
@@ -70,6 +70,21 @@ export class MusicReviewFacade {
    */
   async enrichTracksWithMetadata(tracks = []) {
     return this._metadataProxy.enrichTracks(tracks);
+  }
+
+  /**
+   * 음원 상세 정보 페이지용 전체 메타데이터(가사, 앨범명, 장르, 발매사/유통사, 기획사, 참여진 등)를
+   * Caching Proxy를 통해 조회합니다.
+   */
+  async getTrackDetail(trackId) {
+    return this._metadataProxy.getTrackDetail(trackId);
+  }
+
+  /**
+   * 네트워크 요청 없이 캐시된 음원 상세 정보가 있으면 즉시 반환합니다.
+   */
+  getCachedTrackDetail(trackId) {
+    return this._metadataProxy.getCachedTrackDetail(trackId);
   }
 
   /**
