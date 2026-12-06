@@ -4,6 +4,7 @@ import { accountSettingsManager } from "./services/accountSettingsManager";
 import { musicReviewFacade } from "./patterns/musicReviewFacade";
 import { reviewSubject, ReviewActivityLogger } from "./patterns/reviewObserver";
 import SettingsPage from "./pages/settingsPage";
+import TrackDetailPage from "./pages/TrackDetailPage";
 import TrackReviewModal from "./components/TrackReviewModal";
 import SearchFilterPanel from "./components/SearchFilterPanel";
 import {
@@ -100,6 +101,7 @@ export default function App() {
   const [hasSearched, setHasSearched] = useState(false);
   const [searchError, setSearchError] = useState("");
   const [selectedTrack, setSelectedTrack] = useState(null);
+  const [detailTrack, setDetailTrack] = useState(null);
   const [currentSearchPage, setCurrentSearchPage] = useState(1);
   const [searchSortType, setSearchSortType] = useState("default");
 
@@ -131,7 +133,7 @@ export default function App() {
         setPassword("");
         setActivityLogs(loadActivityLogs(currentUser.uid));
       } else {
-        setActiveView("home");
+        setActiveView((prev) => (prev === "settings" ? "home" : prev));
         setActivityLogs([]); // 화면 상태만 비우고 localStorage는 유지
       }
     });
@@ -184,12 +186,34 @@ export default function App() {
     setHasSearched(false);
     setSearchError("");
     setSelectedTrack(null);
+    setDetailTrack(null);
     setCurrentSearchPage(1);
     setSearchSortType("default");
     setIsFilterOpen(false);
     setSearchFilters(INITIAL_SEARCH_FILTERS);
     setMetadataError("");
     metadataLoadedBatchRef.current = "";
+  };
+
+  // 음원 정보 보기 버튼 클릭 시 자체 음원 상세 페이지로 이동
+  const handleOpenTrackDetail = (track) => {
+    setErrorMsg("");
+    setDetailTrack(track);
+    setActiveView("trackDetail");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // 최근 등록된 노래 평가 카드의 앨범 클릭 시 음원 상세 페이지로 이동
+  const handleOpenReviewTrackDetail = (reviewItem) => {
+    if (!reviewItem || !reviewItem.trackId) return;
+    handleOpenTrackDetail({
+      id: reviewItem.trackId,
+      trackName: reviewItem.songTitle || "",
+      artistName: reviewItem.artist || "",
+      albumName: reviewItem.albumName || "",
+      artworkUrl: reviewItem.artworkUrl || "/img/featured_item_1.jpg",
+      musicUrl: reviewItem.musicUrl || "",
+    });
   };
 
   const handleLogin = async () => {
@@ -396,6 +420,23 @@ export default function App() {
     );
   }, [selectedTrack, reviews, user]);
 
+  // 음원 상세 페이지용 리뷰 요약 정보 계산
+  const detailTrackReviewSummary = useMemo(() => {
+    if (!detailTrack) {
+      return {
+        reviews: [],
+        averageRating: 0,
+        reviewCount: 0,
+        hasUserReviewed: false,
+      };
+    }
+    return musicReviewFacade.getTrackReviewSummary(
+      detailTrack.id,
+      reviews,
+      user
+    );
+  }, [detailTrack, reviews, user]);
+
   const [sortType, setSortType] = useState("latest");
   const sortedReviews = useMemo(() => {
     const sorter = new ReviewSorter(SORT_STRATEGIES[sortType]);
@@ -569,11 +610,23 @@ export default function App() {
 
       {user && activeView === "settings" ? (
         <SettingsPage
+          backLabel={hasSearched ? "검색 결과로 돌아가기" : "홈으로 돌아가기"}
           onBack={() => handleChangeView("home")}
           reviews={reviews}
           onDeleteReview={handleDeleteReview}
           activityLogs={activityLogs}
           onClearLogs={handleClearLogs}
+        />
+      ) : activeView === "trackDetail" && detailTrack ? (
+        <TrackDetailPage
+          track={detailTrack}
+          user={user}
+          trackReviews={detailTrackReviewSummary.reviews}
+          averageRating={detailTrackReviewSummary.averageRating}
+          reviewCount={detailTrackReviewSummary.reviewCount}
+          onBack={() => handleChangeView("home")}
+          onOpenReviewModal={(trackForModal) => setSelectedTrack(trackForModal)}
+          onDeleteReview={handleDeleteReview}
         />
       ) : (
         <>
@@ -746,17 +799,13 @@ export default function App() {
                               </div>
 
                               <div className="music-card-actions">
-                                {track.musicUrl && (
-                                  <a
-                                    className="music-ytm-link"
-                                    style={{ backgroundColor: "#4883ff" }}
-                                    href={track.musicUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                  >
-                                    음원 정보 보기
-                                  </a>
-                                )}
+                                <button
+                                  type="button"
+                                  className="music-detail-btn"
+                                  onClick={() => handleOpenTrackDetail(track)}
+                                >
+                                  음원 정보 보기
+                                </button>
                                 <button
                                   type="button"
                                   className="music-review-btn"
@@ -875,7 +924,27 @@ export default function App() {
                     {sortedReviews.slice(0, 6).map((item) => (
                       <div className="col-md-4 col-sm-6 col-xs-12" key={item.id}>
                         <div className="featured-item">
-                          <div className="thumb">
+                          <div
+                            className={`thumb ${item.trackId ? "recent-review-thumb-clickable" : ""}`}
+                            role={item.trackId ? "button" : undefined}
+                            tabIndex={item.trackId ? 0 : undefined}
+                            title={item.trackId ? "음원 상세 정보 보기" : undefined}
+                            onClick={
+                              item.trackId
+                                ? () => handleOpenReviewTrackDetail(item)
+                                : undefined
+                            }
+                            onKeyDown={
+                              item.trackId
+                                ? (e) => {
+                                    if (e.key === "Enter" || e.key === " ") {
+                                      e.preventDefault();
+                                      handleOpenReviewTrackDetail(item);
+                                    }
+                                  }
+                                : undefined
+                            }
+                          >
                             <img
                               src={item.artworkUrl || "/img/featured_item_1.jpg"}
                               alt={item.songTitle}
@@ -897,7 +966,16 @@ export default function App() {
                             </div>
                           </div>
                           <div className="down-content">
-                            <h4>{item.songTitle}</h4>
+                            <h4
+                              className={item.trackId ? "recent-review-title-clickable" : undefined}
+                              onClick={
+                                item.trackId
+                                  ? () => handleOpenReviewTrackDetail(item)
+                                  : undefined
+                              }
+                            >
+                              {item.songTitle}
+                            </h4>
                             <span className="recent-review-artist">{item.artist}</span>
                             <span className="recent-review-author">작성자: {item.authorName}</span>
                             <p className="recent-review-comment">{item.comment}</p>
