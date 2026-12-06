@@ -1463,3 +1463,27 @@ padding: 20px;
     padding: 32px 0 48px;
   }
 }
+
+/* 최근 등록된 노래 평가 - 앨범 클릭으로 상세 페이지 이동 */
+.recent-review-thumb-clickable {
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.recent-review-thumb-clickable img {
+  transition: transform 0.25s ease, filter 0.25s ease;
+}
+
+.recent-review-thumb-clickable:hover img {
+  transform: scale(1.03);
+  filter: brightness(0.92);
+}
+
+.recent-review-title-clickable {
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.recent-review-title-clickable:hover {
+  color: #4883ff;
+}

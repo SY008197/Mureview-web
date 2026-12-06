@@ -18,6 +18,7 @@ export default function TrackDetailPage({
   trackReviews = [],
   averageRating = 0,
   reviewCount = 0,
+  backLabel = "검색 결과로 돌아가기",
   onBack,
   onOpenReviewModal,
   onDeleteReview,
@@ -177,7 +178,7 @@ export default function TrackDetailPage({
             <h2>음원 상세 정보</h2>
           </div>
           <button type="button" className="btn btn-default" onClick={onBack}>
-            검색 결과로 돌아가기
+            {backLabel}
           </button>
         </div>
 
