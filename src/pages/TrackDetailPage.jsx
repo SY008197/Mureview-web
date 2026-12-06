@@ -2,9 +2,6 @@ import { useEffect, useState, useMemo, useCallback } from "react";
 import { musicReviewFacade } from "../patterns/musicReviewFacade";
 import { ReviewSorter, SORT_STRATEGIES } from "../patterns/reviewSortStrategy";
 
-const LYRICS_PREVIEW_LINE_LIMIT = 18;
-const ALBUM_DESC_PREVIEW_LENGTH = 360;
-
 function formatRatingScore(score) {
   const numeric = Number(score || 0);
   return Number.isInteger(numeric) ? `${numeric}` : numeric.toFixed(1);
@@ -34,8 +31,6 @@ export default function TrackDetailPage({
     () => Boolean(trackId) && !musicReviewFacade.getCachedTrackDetail(trackId)
   );
   const [errorMsg, setErrorMsg] = useState("");
-  const [isLyricsExpanded, setIsLyricsExpanded] = useState(false);
-  const [isAlbumDescExpanded, setIsAlbumDescExpanded] = useState(false);
   const [reviewSortType, setReviewSortType] = useState("latest");
 
   const loadTrackDetail = useCallback(async (targetId) => {
@@ -64,8 +59,6 @@ export default function TrackDetailPage({
   }, []);
 
   useEffect(() => {
-    setIsLyricsExpanded(false);
-    setIsAlbumDescExpanded(false);
     setReviewSortType("latest");
 
     if (!trackId) {
@@ -154,20 +147,6 @@ export default function TrackDetailPage({
   const displayLyrics = detail?.lyrics || "";
   const displayCredits = Array.isArray(detail?.credits) ? detail.credits : [];
   const displayAlbumDescription = detail?.albumDescription || "";
-
-  const lyricsLines = displayLyrics ? displayLyrics.split("\n") : [];
-  const hasLongLyrics = lyricsLines.length > LYRICS_PREVIEW_LINE_LIMIT;
-  const visibleLyrics =
-    hasLongLyrics && !isLyricsExpanded
-      ? lyricsLines.slice(0, LYRICS_PREVIEW_LINE_LIMIT).join("\n")
-      : displayLyrics;
-
-  const hasLongAlbumDesc =
-    displayAlbumDescription.length > ALBUM_DESC_PREVIEW_LENGTH;
-  const visibleAlbumDesc =
-    hasLongAlbumDesc && !isAlbumDescExpanded
-      ? `${displayAlbumDescription.slice(0, ALBUM_DESC_PREVIEW_LENGTH)}...`
-      : displayAlbumDescription;
 
   const mergedTrackForModal = {
     ...track,
@@ -268,42 +247,18 @@ export default function TrackDetailPage({
 
         {/* 2. 가사 + 참여진/앨범 소개 영역 */}
         <div className="track-detail-grid">
-          {/* 가사 카드 */}
-          <div className="settings-card track-detail-card">
+          {/* 가사 카드 (우측 컬럼 높이에 맞춰 자동 스트레치 + 내부 스크롤) */}
+          <div className="settings-card track-detail-card track-detail-lyrics-card">
             <div className="track-detail-card-header">
               <h3>가사</h3>
-              {hasLongLyrics && (
-                <button
-                  type="button"
-                  className="btn btn-default btn-xs"
-                  onClick={() => setIsLyricsExpanded((prev) => !prev)}
-                >
-                  {isLyricsExpanded ? "가사 접기" : "전체 가사 펼치기"}
-                </button>
-              )}
             </div>
 
             {isLoading && !displayLyrics ? (
               <p className="track-detail-status">가사 정보를 불러오는 중입니다...</p>
             ) : displayLyrics ? (
-              <>
-                <div
-                  className={`track-detail-lyrics ${
-                    hasLongLyrics && !isLyricsExpanded ? "collapsed" : ""
-                  }`}
-                >
-                  {visibleLyrics}
-                </div>
-                {hasLongLyrics && (
-                  <button
-                    type="button"
-                    className="track-detail-expand-btn"
-                    onClick={() => setIsLyricsExpanded((prev) => !prev)}
-                  >
-                    {isLyricsExpanded ? "접기 ▲" : "펼쳐보기 ▼"}
-                  </button>
-                )}
-              </>
+              <div className="track-detail-lyrics-scroll-wrap">
+                <div className="track-detail-lyrics">{displayLyrics}</div>
+              </div>
             ) : (
               <p className="track-detail-empty">
                 등록된 가사가 없습니다. (연주곡이거나 가사 미제공 음원일 수 있습니다.)
@@ -349,18 +304,9 @@ export default function TrackDetailPage({
                 {isLoading && !displayAlbumDescription ? (
                   <p className="track-detail-status">앨범 소개를 불러오는 중입니다...</p>
                 ) : (
-                  <>
-                    <div className="track-detail-album-desc">{visibleAlbumDesc}</div>
-                    {hasLongAlbumDesc && (
-                      <button
-                        type="button"
-                        className="track-detail-expand-btn"
-                        onClick={() => setIsAlbumDescExpanded((prev) => !prev)}
-                      >
-                        {isAlbumDescExpanded ? "접기 ▲" : "더 보기 ▼"}
-                      </button>
-                    )}
-                  </>
+                  <div className="track-detail-album-desc">
+                    {displayAlbumDescription}
+                  </div>
                 )}
               </div>
             )}
