@@ -85,6 +85,14 @@ function saveActivityLogs(uid, logs) {
   }
 }
 
+function getInitialTheme() {
+  try {
+    return localStorage.getItem("mureview_theme") === "light" ? "light" : "dark";
+  } catch {
+    return "dark";
+  }
+}
+
 // Mureview 메인 애플리케이션 컴포넌트 (MusicReviewFacade의 클라이언트)
 export default function App() {
   const [user, setUser] = useState(null);
@@ -121,6 +129,22 @@ export default function App() {
   // 옵저버 패턴 알림 및 활동 로그 상태
   const [toastMessage, setToastMessage] = useState("");
   const [activityLogs, setActivityLogs] = useState([]);
+
+  // 다크 모드 / 라이트 모드 상태 관리
+const [theme, setTheme] = useState(getInitialTheme);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    try {
+      localStorage.setItem("mureview_theme", theme);
+    } catch {
+      // 브라우저 저장소 접근 예외 무시
+    }
+  }, [theme]);
+
+  const handleToggleTheme = () => {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  };
 
   const userRef = useRef(null);
 
@@ -518,7 +542,7 @@ export default function App() {
           >
             Mureview
           </h3>
-          <div>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             {user ? (
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <span style={{ marginRight: "4px" }}>
@@ -563,6 +587,15 @@ export default function App() {
                 </button>
               </div>
             )}
+            <button
+              type="button"
+              className="btn"
+              onClick={handleToggleTheme}
+              aria-label={theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환"}
+              title={theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환"}
+            >
+              {theme === "dark" ? "☀️" : "🌙"}
+            </button>
           </div>
         </div>
       </header>
