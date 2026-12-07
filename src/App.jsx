@@ -12,6 +12,13 @@ import {
   SORT_STRATEGIES,
   TRACK_SORT_STRATEGIES,
 } from "./patterns/reviewSortStrategy";
+import {
+  IdleSearchState,
+  LoadingSearchState,
+  SuccessSearchState,
+  EmptySearchState,
+  ErrorSearchState,
+} from "./patterns/searchState";
 import "./App.css";
 
 const SEARCH_RESULTS_PER_PAGE = 15;
@@ -97,9 +104,8 @@ export default function App() {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [searchResults, setSearchResults] = useState([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [hasSearched, setHasSearched] = useState(false);
-  const [searchError, setSearchError] = useState("");
+  // 검색 상태 관리 (State 패턴)
+  const [searchState, setSearchState] = useState(() => new IdleSearchState());
   const [selectedTrack, setSelectedTrack] = useState(null);
   const [detailTrack, setDetailTrack] = useState(null);
   const [currentSearchPage, setCurrentSearchPage] = useState(1);
@@ -183,8 +189,8 @@ export default function App() {
     setActiveView("home");
     setSearchTerm("");
     setSearchResults([]);
-    setHasSearched(false);
-    setSearchError("");
+    // 검색 상태를 초기 대기 상태로 재설정(State 패턴)
+    setSearchState(new IdleSearchState());
     setSelectedTrack(null);
     setDetailTrack(null);
     setCurrentSearchPage(1);
@@ -307,10 +313,8 @@ export default function App() {
     if (!query) return;
 
     try {
-      setIsSearching(true);
-      setSearchError("");
+      setSearchState(new LoadingSearchState());
       setMetadataError("");
-      setHasSearched(true);
       setCurrentSearchPage(1);
       setSearchSortType("default");
       setSearchFilters(INITIAL_SEARCH_FILTERS);
@@ -321,16 +325,17 @@ export default function App() {
         reviews
       );
       setSearchResults(results);
+      setSearchState(
+        results.length > 0 ? new SuccessSearchState() : new EmptySearchState()
+      );
 
       // 상세 필터 패널이 이미 열려 있는 상태에서 재검색한 경우 메타데이터 자동 갱신
       if (isFilterOpen && results.length > 0) {
         loadSearchResultsMetadata(results);
       }
     } catch (err) {
-      setSearchError("노래 검색 중 오류가 발생했습니다: " + err.message);
+      setSearchState(new ErrorSearchState(err.message));
       setSearchResults([]);
-    } finally {
-      setIsSearching(false);
     }
   };
 
@@ -610,7 +615,7 @@ export default function App() {
 
       {user && activeView === "settings" ? (
         <SettingsPage
-          backLabel={hasSearched ? "검색 결과로 돌아가기" : "홈으로 돌아가기"}
+          backLabel={searchState.hasSearched() ? "검색 결과로 돌아가기" : "홈으로 돌아가기"}
           onBack={() => handleChangeView("home")}
           reviews={reviews}
           onDeleteReview={handleDeleteReview}
@@ -649,7 +654,7 @@ export default function App() {
                   type="submit"
                   className="music-search-button"
                   aria-label="검색"
-                  disabled={isSearching}
+                  disabled={!searchState.canSubmit()}
                 >
                   <svg
                     width="20"
@@ -667,27 +672,17 @@ export default function App() {
                 </button>
               </form>
 
-              {searchError && (
-                <p className="music-search-status error">{searchError}</p>
-              )}
-
-              {isSearching && (
-                <p className="music-search-status">
-                  노래 정보를 검색하는 중입니다...
+              {searchState.getStatusMessage() && (
+                <p
+                  className={`music-search-status ${
+                    searchState.isError() ? "error" : ""
+                  }`}
+                >
+                  {searchState.getStatusMessage()}
                 </p>
               )}
 
-              {!isSearching &&
-                hasSearched &&
-                !searchError &&
-                searchResultsWithRatings.length === 0 && (
-                  <p className="music-search-status">
-                    검색 결과가 없습니다. 다른 제목이나 아티스트명으로 검색해
-                    보세요.
-                  </p>
-                )}
-
-              {!isSearching && searchResultsWithRatings.length > 0 && (
+              {!searchState.isSearching() && searchResultsWithRatings.length > 0 && (
                 <>
                   <SearchFilterPanel
                     isOpen={isFilterOpen}
@@ -884,7 +879,7 @@ export default function App() {
           </section>
 
           {/* 검색하지 않은 기본 홈 상태에서만 최근 등록된 노래 평가 표시 */}
-          {!hasSearched && (
+          {searchState.shouldShowRecentReviews() && (
             <section className="featured-places" id="blog">
               <div className="container">
                 <div className="section-heading">
