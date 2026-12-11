@@ -125,6 +125,7 @@ export default function App() {
   const [isLoadingMetadata, setIsLoadingMetadata] = useState(false);
   const [metadataError, setMetadataError] = useState("");
   const metadataLoadedBatchRef = useRef("");
+  const searchRequestIdRef = useRef(0);
 
   // 옵저버 패턴 알림 및 활동 로그 상태
   const [toastMessage, setToastMessage] = useState("");
@@ -209,6 +210,7 @@ const [theme, setTheme] = useState(getInitialTheme);
 
   // Mureview 로고 클릭 시 검색 결과와 팝업을 초기화하고 홈 화면으로 이동
   const handleGoHome = () => {
+    searchRequestIdRef.current += 1;
     setErrorMsg("");
     setActiveView("home");
     setSearchTerm("");
@@ -221,6 +223,7 @@ const [theme, setTheme] = useState(getInitialTheme);
     setSearchSortType("default");
     setIsFilterOpen(false);
     setSearchFilters(INITIAL_SEARCH_FILTERS);
+    setIsLoadingMetadata(false);
     setMetadataError("");
     metadataLoadedBatchRef.current = "";
   };
@@ -305,13 +308,19 @@ const [theme, setTheme] = useState(getInitialTheme);
   }, []);
 
   // 상세 필터 오픈 또는 최신순 정렬 시 현재 검색 결과의 발매일·장르를 Caching Proxy로 지연 조회
-  const loadSearchResultsMetadata = async (tracksToEnrich) => {
+  const loadSearchResultsMetadata = async (
+    tracksToEnrich,
+    {
+      requestId = searchRequestIdRef.current,
+      force = false,
+    } = {}
+  ) => {
     if (!Array.isArray(tracksToEnrich) || tracksToEnrich.length === 0) {
       return;
     }
 
     const batchKey = tracksToEnrich.map((t) => t.id).join(",");
-    if (metadataLoadedBatchRef.current === batchKey) {
+    if (!force && metadataLoadedBatchRef.current === batchKey) {
       return;
     }
 
@@ -319,14 +328,22 @@ const [theme, setTheme] = useState(getInitialTheme);
       setIsLoadingMetadata(true);
       setMetadataError("");
       const enriched = await musicReviewFacade.enrichTracksWithMetadata(tracksToEnrich);
+      if (searchRequestIdRef.current !== requestId) {
+        return;
+      }
       metadataLoadedBatchRef.current = batchKey;
       setSearchResults(enriched);
     } catch (err) {
+      if (searchRequestIdRef.current !== requestId) {
+        return;
+      }
       setMetadataError(
         err.message || "연도·장르 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요."
       );
     } finally {
-      setIsLoadingMetadata(false);
+      if (searchRequestIdRef.current === requestId) {
+        setIsLoadingMetadata(false);
+      }
     }
   };
 
@@ -336,8 +353,12 @@ const [theme, setTheme] = useState(getInitialTheme);
     const query = searchTerm.trim();
     if (!query) return;
 
+    const requestId = searchRequestIdRef.current + 1;
+    searchRequestIdRef.current = requestId;
+
     try {
       setSearchState(new LoadingSearchState());
+      setIsLoadingMetadata(false);
       setMetadataError("");
       setCurrentSearchPage(1);
       setSearchSortType("default");
@@ -348,6 +369,10 @@ const [theme, setTheme] = useState(getInitialTheme);
         query,
         reviews
       );
+      if (searchRequestIdRef.current !== requestId) {
+        return;
+      }
+
       setSearchResults(results);
       setSearchState(
         results.length > 0 ? new SuccessSearchState() : new EmptySearchState()
@@ -355,9 +380,12 @@ const [theme, setTheme] = useState(getInitialTheme);
 
       // 상세 필터 패널이 이미 열려 있는 상태에서 재검색한 경우 메타데이터 자동 갱신
       if (isFilterOpen && results.length > 0) {
-        loadSearchResultsMetadata(results);
+        loadSearchResultsMetadata(results, { requestId });
       }
     } catch (err) {
+      if (searchRequestIdRef.current !== requestId) {
+        return;
+      }
       setSearchState(new ErrorSearchState(err.message));
       setSearchResults([]);
     }
@@ -723,6 +751,9 @@ const [theme, setTheme] = useState(getInitialTheme);
                     filters={searchFilters}
                     onChangeFilter={handleChangeFilter}
                     onResetFilters={handleResetFilters}
+                    onRetryMetadata={() =>
+                      loadSearchResultsMetadata(searchResults, { force: true })
+                    }
                     tracks={searchResultsWithRatings}
                     totalCount={searchResultsWithRatings.length}
                     filteredCount={sortedSearchResults.length}
