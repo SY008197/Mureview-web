@@ -12,13 +12,7 @@ import {
   SORT_STRATEGIES,
   TRACK_SORT_STRATEGIES,
 } from "./patterns/reviewSortStrategy";
-import {
-  IdleSearchState,
-  LoadingSearchState,
-  SuccessSearchState,
-  EmptySearchState,
-  ErrorSearchState,
-} from "./patterns/searchState";
+import { SearchStateContext } from "./patterns/searchState";
 import "./App.css";
 
 const SEARCH_RESULTS_PER_PAGE = 15;
@@ -121,8 +115,12 @@ export default function App() {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [searchResults, setSearchResults] = useState([]);
-  // 검색 상태 관리 (State 패턴)
-  const [searchState, setSearchState] = useState(() => new IdleSearchState());
+  // 검색 상태 관리 (State 패턴: 구체 상태 클래스 결합 없이 SearchStateContext에 전이 위임)
+  const [searchContext] = useState(() => new SearchStateContext());
+  const searchState = useSyncExternalStore(
+    searchContext.subscribe,
+    searchContext.getSnapshot
+  );
   const [selectedTrack, setSelectedTrack] = useState(null);
   const [detailTrack, setDetailTrack] = useState(null);
   const [currentSearchPage, setCurrentSearchPage] = useState(1);
@@ -232,8 +230,8 @@ const [theme, setTheme] = useState(getInitialTheme);
     setActiveView("home");
     setSearchTerm("");
     setSearchResults([]);
-    // 검색 상태를 초기 대기 상태로 재설정(State 패턴)
-    setSearchState(new IdleSearchState());
+    // 검색 상태를 초기 대기 상태로 전이 위임(State 패턴)
+    searchContext.reset();
     setSelectedTrack(null);
     setDetailTrack(null);
     setCurrentSearchPage(1);
@@ -377,13 +375,13 @@ const [theme, setTheme] = useState(getInitialTheme);
   const handleSearch = async (e) => {
     e.preventDefault();
     const query = searchTerm.trim();
-    if (!query) return;
+    if (!query || !searchState.canSubmit()) return;
 
     const requestId = searchRequestIdRef.current + 1;
     searchRequestIdRef.current = requestId;
 
     try {
-      setSearchState(new LoadingSearchState());
+      searchContext.startSearch(query);
       setIsLoadingMetadata(false);
       setMetadataError("");
       setCurrentSearchPage(1);
@@ -400,9 +398,7 @@ const [theme, setTheme] = useState(getInitialTheme);
       }
 
       setSearchResults(results);
-      setSearchState(
-        results.length > 0 ? new SuccessSearchState() : new EmptySearchState()
-      );
+      searchContext.completeSearch(results);
 
       // 상세 필터 패널이 이미 열려 있는 상태에서 재검색한 경우 메타데이터 자동 갱신
       if (isFilterOpen && results.length > 0) {
@@ -412,7 +408,7 @@ const [theme, setTheme] = useState(getInitialTheme);
       if (searchRequestIdRef.current !== requestId) {
         return;
       }
-      setSearchState(new ErrorSearchState(err.message));
+      searchContext.failSearch(err.message);
       setSearchResults([]);
     }
   };
