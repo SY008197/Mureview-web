@@ -50,10 +50,21 @@ export class MusicReviewFacade {
 
     // Subsystem 1: 멜론 검색 API 호출
     const response = await fetch(`/api/search?q=${encodeURIComponent(trimmedQuery)}`);
-    const data = await response.json();
+    const rawText = await response.text();
+    let data = null;
+    if (rawText) {
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        data = null;
+      }
+    }
 
-    if (!response.ok) {
-      throw new Error(data.error || "검색 요청에 실패했습니다.");
+    if (!response.ok || !data || typeof data !== "object") {
+      throw new Error(
+        (data && data.error) ||
+          "검색 서버 응답을 처리할 수 없습니다. 잠시 후 다시 시도해주세요."
+      );
     }
 
     const tracks = this._metadataProxy.mergeCachedMetadata(data.results || []);

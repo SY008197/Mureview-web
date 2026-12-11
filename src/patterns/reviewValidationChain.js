@@ -29,7 +29,7 @@ export class AuthValidationHandler extends ValidationHandler {
 // 동일 곡 중복 작성 여부 확인
 export class DuplicateReviewValidationHandler extends ValidationHandler {
   handle(payload) {
-    if (payload.hasUserReviewed) {
+    if (payload?.hasUserReviewed) {
       return {
         valid: false,
         message: "이미 이 곡에 리뷰를 작성하셨습니다. 중복 작성은 불가능합니다.",
@@ -39,7 +39,7 @@ export class DuplicateReviewValidationHandler extends ValidationHandler {
   }
 }
 
-// 별점 범위 확인 (1 ~ 5점)
+// 별점 범위 확인 (1 ~ 5점 정수)
 export class RatingValidationHandler extends ValidationHandler {
   constructor(min = 1, max = 5) {
     super();
@@ -48,11 +48,15 @@ export class RatingValidationHandler extends ValidationHandler {
   }
 
   handle(payload) {
-    const rating = Number(payload.rating);
-    if (Number.isNaN(rating) || rating < this.min || rating > this.max) {
+    const rawRating = payload?.rating;
+    const rating =
+      rawRating === null || rawRating === undefined || rawRating === ""
+        ? Number.NaN
+        : Number(rawRating);
+    if (!Number.isInteger(rating) || rating < this.min || rating > this.max) {
       return {
         valid: false,
-        message: `별점은 ${this.min}점에서 ${this.max}점 사이로 선택해주세요.`,
+        message: `별점은 ${this.min}점에서 ${this.max}점 사이의 정수로 선택해주세요.`,
       };
     }
     return super.handle(payload);
@@ -62,7 +66,8 @@ export class RatingValidationHandler extends ValidationHandler {
 // 공백/빈 코멘트 확인
 export class EmptyCommentValidationHandler extends ValidationHandler {
   handle(payload) {
-    const comment = typeof payload.comment === "string" ? payload.comment.trim() : "";
+    const comment =
+      typeof payload?.comment === "string" ? payload.comment.trim() : "";
     if (!comment) {
       return { valid: false, message: "한줄평을 입력해주세요." };
     }
@@ -79,7 +84,7 @@ export class LengthValidationHandler extends ValidationHandler {
   }
 
   handle(payload) {
-    const comment = payload.comment.trim();
+    const comment = String(payload?.comment ?? "").trim();
     if (comment.length < this.minLength) {
       return {
         valid: false,
@@ -104,7 +109,7 @@ export class ProfanityValidationHandler extends ValidationHandler {
   }
 
   handle(payload) {
-    const normalized = payload.comment.toLowerCase();
+    const normalized = String(payload?.comment ?? "").toLowerCase();
     const hasBannedWord = this.bannedWords.some((word) =>
       normalized.includes(word.toLowerCase())
     );

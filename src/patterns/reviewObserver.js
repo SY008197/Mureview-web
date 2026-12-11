@@ -18,7 +18,11 @@ export class Subject {
 
   notify(event) {
     this.observers.forEach((observer) => {
-      observer.update(event);
+      try {
+        observer.update(event);
+      } catch (err) {
+        console.error("ReviewSubject observer 실행 중 오류:", err);
+      }
     });
   }
 }
@@ -51,6 +55,7 @@ export class ReviewActivityLogger {
   }
 
   update(event) {
+    if (!event || !event.payload) return;
     if (event.type === "REVIEW_CREATED") {
       this.onLog(
         `[등록] ${event.payload.authorName}님이 "${event.payload.songTitle}" (★${event.payload.rating}) 평가`

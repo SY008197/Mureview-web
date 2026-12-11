@@ -19,13 +19,18 @@ export class TrackFilterBuilder {
   }
 
   withYearRange(yearFrom, yearTo) {
-    const hasFrom = yearFrom !== null && yearFrom !== undefined && String(yearFrom).trim() !== "";
-    const hasTo = yearTo !== null && yearTo !== undefined && String(yearTo).trim() !== "";
+    const parseValidYear = (raw) => {
+      if (raw === null || raw === undefined || String(raw).trim() === "") {
+        return null;
+      }
+      const numeric = Number(raw);
+      return Number.isFinite(numeric) && numeric > 0 ? Math.trunc(numeric) : null;
+    };
 
-    if (hasFrom || hasTo) {
-      let minYear = hasFrom ? Number(yearFrom) : null;
-      let maxYear = hasTo ? Number(yearTo) : null;
+    let minYear = parseValidYear(yearFrom);
+    let maxYear = parseValidYear(yearTo);
 
+    if (minYear !== null || maxYear !== null) {
       // 시작 연도가 종료 연도보다 크게 입력된 경우 자동 보정
       if (minYear !== null && maxYear !== null && minYear > maxYear) {
         [minYear, maxYear] = [maxYear, minYear];
