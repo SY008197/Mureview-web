@@ -61,6 +61,15 @@ function formatRatingScore(score) {
   return Number.isInteger(numeric) ? `${numeric}` : numeric.toFixed(1);
 }
 
+function clampStarCount(rating) {
+  return Math.min(5, Math.max(0, Math.round(Number(rating) || 0)));
+}
+
+function handleArtworkFallback(e) {
+  e.currentTarget.onerror = null;
+  e.currentTarget.src = "/img/featured_item_1.jpg";
+}
+
 function getLogStorageKey(uid) {
   return `mureview_activity_logs_${uid}`;
 }
@@ -146,6 +155,14 @@ const [theme, setTheme] = useState(getInitialTheme);
   const handleToggleTheme = () => {
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));
   };
+
+  useEffect(() => {
+    if (!toastMessage) return undefined;
+    const timer = setTimeout(() => {
+      setToastMessage("");
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [toastMessage]);
 
   const userRef = useRef(null);
 
@@ -549,13 +566,13 @@ const [theme, setTheme] = useState(getInitialTheme);
 
   const headerDisplayName =
     (profile && profile.displayName) || (user && user.email) || "";
+  const subpageBackLabel = searchState.hasSearched()
+    ? "검색 결과로 돌아가기"
+    : "홈으로 돌아가기";
 
   return (
     <div>
-      <header
-        id="header"
-        style={{ padding: "20px 0", borderBottom: "1px solid #eee" }}
-      >
+      <header id="header">
         <div
           className="container"
           style={{
@@ -594,7 +611,13 @@ const [theme, setTheme] = useState(getInitialTheme);
                 </button>
               </div>
             ) : (
-              <div style={{ display: "flex", gap: "8px" }}>
+              <form
+                style={{ display: "flex", gap: "8px", flexWrap: "wrap", margin: 0 }}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleLogin();
+                }}
+              >
                 <input
                   type="email"
                   placeholder="이메일"
@@ -607,17 +630,17 @@ const [theme, setTheme] = useState(getInitialTheme);
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
-                <button type="button" className="btn" onClick={handleLogin}>
+                <button type="submit" className="btn">
                   로그인
                 </button>
                 <button type="button" className="btn" onClick={handleSignUp}>
                   회원가입
                 </button>
-              </div>
+              </form>
             )}
             <button
               type="button"
-              className="btn"
+              className="btn theme-toggle-btn"
               onClick={handleToggleTheme}
               aria-label={theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환"}
               title={theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환"}
@@ -661,12 +684,27 @@ const [theme, setTheme] = useState(getInitialTheme);
       {/* 옵저버 패턴 알림 및 최근 활동 로그 */}
       {toastMessage && (
         <div className="container" style={{ marginTop: "12px" }}>
-          <div className="alert alert-info" style={{ display: "flex", justifyContent: "space-between" }}>
+          <div
+            className="alert alert-info"
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
             <span>{toastMessage}</span>
             <button
               type="button"
+              aria-label="알림 닫기"
               onClick={() => setToastMessage("")}
-              style={{ background: "none", border: "none", cursor: "pointer" }}
+              style={{
+                background: "none",
+                border: "none",
+                fontSize: "18px",
+                lineHeight: 1,
+                cursor: "pointer",
+                color: "inherit",
+              }}
             >
               &times;
             </button>
@@ -676,7 +714,7 @@ const [theme, setTheme] = useState(getInitialTheme);
 
       {user && activeView === "settings" ? (
         <SettingsPage
-          backLabel={searchState.hasSearched() ? "검색 결과로 돌아가기" : "홈으로 돌아가기"}
+          backLabel={subpageBackLabel}
           onBack={() => handleChangeView("home")}
           reviews={reviews}
           onDeleteReview={handleDeleteReview}
@@ -690,6 +728,7 @@ const [theme, setTheme] = useState(getInitialTheme);
           trackReviews={detailTrackReviewSummary.reviews}
           averageRating={detailTrackReviewSummary.averageRating}
           reviewCount={detailTrackReviewSummary.reviewCount}
+          backLabel={subpageBackLabel}
           onBack={() => handleChangeView("home")}
           onOpenReviewModal={(trackForModal) => setSelectedTrack(trackForModal)}
           onDeleteReview={handleDeleteReview}
@@ -805,9 +844,10 @@ const [theme, setTheme] = useState(getInitialTheme);
                           <div className="music-result-card" key={track.id}>
                             <img
                               className="music-result-cover"
-                              src={track.artworkUrl}
+                              src={track.artworkUrl || "/img/featured_item_1.jpg"}
                               alt={track.trackName}
                               referrerPolicy="no-referrer"
+                              onError={handleArtworkFallback}
                             />
                             <div className="music-result-info">
                               <h4
@@ -1008,10 +1048,11 @@ const [theme, setTheme] = useState(getInitialTheme);
                               src={item.artworkUrl || "/img/featured_item_1.jpg"}
                               alt={item.songTitle}
                               referrerPolicy="no-referrer"
+                              onError={handleArtworkFallback}
                             />
                             <div className="overlay-content">
-                              <div className="recent-review-stars" aria-label={`별점 ${item.rating}점`}>
-                                {Array.from({ length: item.rating }).map((_, idx) => (
+                              <div className="recent-review-stars" aria-label={`별점 ${clampStarCount(item.rating)}점`}>
+                                {Array.from({ length: clampStarCount(item.rating) }).map((_, idx) => (
                                   <svg
                                     key={idx}
                                     className="recent-review-star"

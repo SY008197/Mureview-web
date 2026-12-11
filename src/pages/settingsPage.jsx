@@ -2,8 +2,13 @@ import { useEffect, useState, useSyncExternalStore, useMemo } from "react";
 import { accountSettingsManager } from "../services/accountSettingsManager";
 import { ReviewSorter, SORT_STRATEGIES } from "../patterns/reviewSortStrategy";
 
+function clampStarCount(rating) {
+  return Math.min(5, Math.max(0, Math.round(Number(rating) || 0)));
+}
+
 // 마이 페이지 컴포넌트 (좌측 사이드바: 설정 / 나의 리뷰 / 활동 로그)
 export default function SettingsPage({
+  backLabel = "홈으로 돌아가기",
   onBack,
   reviews = [],
   onDeleteReview,
@@ -73,7 +78,7 @@ export default function SettingsPage({
               로그인 후 마이 페이지를 이용할 수 있습니다.
             </p>
             <button type="button" className="btn btn-default" onClick={onBack}>
-              홈으로 돌아가기
+              {backLabel}
             </button>
           </div>
         </div>
@@ -379,9 +384,9 @@ export default function SettingsPage({
                               <span className="my-review-artist">{item.artist}</span>
                             </div>
                             <div className="my-review-rating">
-                              {"★".repeat(item.rating)}
+                              {"★".repeat(clampStarCount(item.rating))}
                               <span className="my-review-rating-num">
-                                {item.rating}점
+                                {clampStarCount(item.rating)}점
                               </span>
                             </div>
                           </div>

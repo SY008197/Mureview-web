@@ -270,6 +270,12 @@ select.form-control option {
   padding: 7px 14px;
 }
 
+#header .btn.theme-toggle-btn {
+  min-width: 38px;
+  width: 38px;
+  padding: 7px 0;
+}
+
 /* =========================================================
    3. 메인 화면 — 음원 검색 섹션
    ========================================================= */
@@ -2073,8 +2079,18 @@ html[data-theme="light"] .recent-review-comment {
   border-color: var(--border);
 }
 
+html[data-theme="light"] .review-modal {
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16);
+}
+
 html[data-theme="light"] .review-modal-notice-warn {
   color: #92400e;
+}
+
+html[data-theme="light"] .track-detail-lyrics,
+html[data-theme="light"] .track-detail-album-desc,
+html[data-theme="light"] .review-modal {
+  scrollbar-color: rgba(15, 23, 42, 0.22) transparent;
 }
 
 html[data-theme="light"] .track-detail-lyrics {
