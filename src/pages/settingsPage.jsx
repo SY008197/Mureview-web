@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, useMemo } from "react";
+import { useState, useSyncExternalStore, useMemo } from "react";
 import { accountSettingsManager } from "../services/accountSettingsManager";
 import { ReviewSorter, SORT_STRATEGIES } from "../patterns/reviewSortStrategy";
 
@@ -27,8 +27,8 @@ export default function SettingsPage({
   // 현재 선택된 나의 리뷰 정렬
   const [sortType, setSortType] = useState("latest");
 
-  // 닉네임 변경 폼 상태
-  const [nickname, setNickname] = useState(profile ? profile.displayName : "");
+  // 닉네임 변경 폼 상태 (사용자가 직접 편집하기 전에는 싱글톤 프로필 닉네임을 표시)
+  const [nicknameDraft, setNicknameDraft] = useState(null);
   const [nicknameStatus, setNicknameStatus] = useState({ type: "", message: "" });
   const [isSavingNickname, setIsSavingNickname] = useState(false);
 
@@ -39,23 +39,8 @@ export default function SettingsPage({
   const [passwordStatus, setPasswordStatus] = useState({ type: "", message: "" });
   const [isSavingPassword, setIsSavingPassword] = useState(false);
 
-  const profileUid = profile ? profile.uid : "";
   const profileDisplayName = profile ? profile.displayName : "";
-
-  // 로그인 계정이 바뀌거나 닉네임이 갱신되면 입력값과 알림 상태를 초기화합니다.
-  useEffect(() => {
-    setNickname(profileDisplayName || "");
-    setNicknameStatus({ type: "", message: "" });
-    setPasswordStatus({ type: "", message: "" });
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
-  }, [profileUid, profileDisplayName]);
-
-  // 계정이 바뀌면 기본 탭(설정)으로 되돌립니다.
-  useEffect(() => {
-    setActiveTab("settings");
-  }, [profileUid]);
+  const nickname = nicknameDraft ?? profileDisplayName;
 
   // 현재 로그인한 사용자가 작성한 리뷰만 필터링 후 Strategy 패턴으로 정렬
   const myReviews = useMemo(
@@ -94,6 +79,7 @@ export default function SettingsPage({
     try {
       setIsSavingNickname(true);
       await accountSettingsManager.updateNickname(nickname);
+      setNicknameDraft(null);
       setNicknameStatus({
         type: "success",
         message: "닉네임이 변경되었습니다. 새로 작성하는 리뷰부터 적용됩니다.",
@@ -233,7 +219,7 @@ export default function SettingsPage({
                           className="form-control"
                           placeholder="사용할 닉네임을 입력하세요"
                           value={nickname}
-                          onChange={(e) => setNickname(e.target.value)}
+                          onChange={(e) => setNicknameDraft(e.target.value)}
                           maxLength={20}
                           disabled={isSavingNickname}
                         />

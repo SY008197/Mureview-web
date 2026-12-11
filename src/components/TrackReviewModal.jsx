@@ -39,14 +39,6 @@ export default function TrackReviewModal({
   const [sortType, setSortType] = useState("latest");
 
   useEffect(() => {
-    setRating(5);
-    setComment("");
-    setFormError("");
-    setIsSubmitting(false);
-    setSortType("latest");
-  }, [track?.id]);
-
-  useEffect(() => {
     if (!track) return undefined;
 
     const handleKeyDown = (e) => {

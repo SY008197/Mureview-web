@@ -306,22 +306,31 @@ const [theme, setTheme] = useState(getInitialTheme);
     }
   };
 
-  // Facade를 통해 전체 리뷰 조회
-  const fetchReviews = async () => {
-    try {
-      setLoading(true);
-      setErrorMsg("");
-      const data = await musicReviewFacade.getAllReviews();
-      setReviews(data);
-    } catch (err) {
-      setErrorMsg("리뷰 목록을 불러오지 못했습니다: " + err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  // Facade를 통해 초기 전체 리뷰 목록 조회
   useEffect(() => {
-    fetchReviews();
+    let isCancelled = false;
+
+    musicReviewFacade
+      .getAllReviews()
+      .then((data) => {
+        if (!isCancelled) {
+          setReviews(data);
+        }
+      })
+      .catch((err) => {
+        if (!isCancelled) {
+          setErrorMsg("리뷰 목록을 불러오지 못했습니다: " + err.message);
+        }
+      })
+      .finally(() => {
+        if (!isCancelled) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      isCancelled = true;
+    };
   }, []);
 
   // 상세 필터 오픈 또는 최신순 정렬 시 현재 검색 결과의 발매일·장르를 Caching Proxy로 지연 조회
@@ -714,6 +723,7 @@ const [theme, setTheme] = useState(getInitialTheme);
 
       {user && activeView === "settings" ? (
         <SettingsPage
+          key={profile?.uid || user.uid}
           backLabel={subpageBackLabel}
           onBack={() => handleChangeView("home")}
           reviews={reviews}
@@ -723,6 +733,7 @@ const [theme, setTheme] = useState(getInitialTheme);
         />
       ) : activeView === "trackDetail" && detailTrack ? (
         <TrackDetailPage
+          key={detailTrack.id}
           track={detailTrack}
           user={user}
           trackReviews={detailTrackReviewSummary.reviews}
@@ -1109,17 +1120,20 @@ const [theme, setTheme] = useState(getInitialTheme);
         </>
       )}
 
-      <TrackReviewModal
-        track={selectedTrack}
-        user={user}
-        trackReviews={selectedTrackReviewSummary.reviews}
-        averageRating={selectedTrackReviewSummary.averageRating}
-        reviewCount={selectedTrackReviewSummary.reviewCount}
-        hasUserReviewed={selectedTrackReviewSummary.hasUserReviewed}
-        onClose={() => setSelectedTrack(null)}
-        onSubmitReview={handleSubmitTrackReview}
-        onDeleteReview={handleDeleteReview}
-      />
+      {selectedTrack && (
+        <TrackReviewModal
+          key={selectedTrack.id}
+          track={selectedTrack}
+          user={user}
+          trackReviews={selectedTrackReviewSummary.reviews}
+          averageRating={selectedTrackReviewSummary.averageRating}
+          reviewCount={selectedTrackReviewSummary.reviewCount}
+          hasUserReviewed={selectedTrackReviewSummary.hasUserReviewed}
+          onClose={() => setSelectedTrack(null)}
+          onSubmitReview={handleSubmitTrackReview}
+          onDeleteReview={handleDeleteReview}
+        />
+      )}
     </div>
   );
 }

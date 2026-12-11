@@ -69,27 +69,11 @@ export default function TrackDetailPage({
   }, []);
 
   useEffect(() => {
-    setReviewSortType("latest");
-
-    if (!trackId) {
-      setDetail(null);
-      setIsLoading(false);
-      setErrorMsg("");
-      return;
-    }
-
-    let isCancelled = false;
-    const cached = musicReviewFacade.getCachedTrackDetail(trackId);
-    if (cached) {
-      setDetail(cached);
-      setIsLoading(false);
-      setErrorMsg("");
+    if (!trackId || musicReviewFacade.getCachedTrackDetail(trackId)) {
       return undefined;
     }
 
-    setDetail(null);
-    setIsLoading(true);
-    setErrorMsg("");
+    let isCancelled = false;
 
     musicReviewFacade
       .getTrackDetail(trackId)
