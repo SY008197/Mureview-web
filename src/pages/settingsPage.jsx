@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, useMemo } from "react";
 import { accountSettingsManager } from "../services/accountSettingsManager";
 import { ReviewSorter, SORT_STRATEGIES } from "../patterns/reviewSortStrategy";
+import { formatReviewDateTime } from "../utils/formatDateTime";
 
 // 마이 페이지 컴포넌트 (좌측 사이드바: 설정 / 나의 리뷰 / 활동 로그)
 export default function SettingsPage({
@@ -378,10 +379,18 @@ export default function SettingsPage({
                               <h4 className="my-review-song">{item.songTitle}</h4>
                               <span className="my-review-artist">{item.artist}</span>
                             </div>
-                            <div className="my-review-rating">
-                              {"★".repeat(item.rating)}
-                              <span className="my-review-rating-num">
-                                {item.rating}점
+                            <div style={{ textAlign: "right" }}>
+                              <div className="my-review-rating">
+                                {"★".repeat(item.rating)}
+                                <span className="my-review-rating-num">
+                                  {item.rating}점
+                                </span>
+                              </div>
+                              <span
+                                className="my-review-artist"
+                                style={{ display: "block", marginTop: "4px", whiteSpace: "nowrap" }}
+                              >
+                                {formatReviewDateTime(item.createdAt)}
                               </span>
                             </div>
                           </div>
