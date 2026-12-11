@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore, useMemo } from "react";
 import { accountSettingsManager } from "../services/accountSettingsManager";
 import { ReviewSorter, SORT_STRATEGIES } from "../patterns/reviewSortStrategy";
+import { nicknameValidationChain } from "../patterns/reviewValidationChain";
 
 function clampStarCount(rating) {
   return Math.min(5, Math.max(0, Math.round(Number(rating) || 0)));
@@ -71,10 +72,22 @@ export default function SettingsPage({
     );
   }
 
-  // 닉네임 변경 제출 처리
+  // 닉네임 변경 제출 처리 (Chain of Responsibility로 공백·길이·비속어 사전 검증)
   const handleNicknameSubmit = async (e) => {
     e.preventDefault();
     setNicknameStatus({ type: "", message: "" });
+
+    const validation = nicknameValidationChain.handle({
+      user: profile,
+      nickname,
+    });
+    if (!validation.valid) {
+      setNicknameStatus({
+        type: "error",
+        message: validation.message,
+      });
+      return;
+    }
 
     try {
       setIsSavingNickname(true);
