@@ -62,6 +62,7 @@ export default function SearchFilterPanel({
     if (String(filters.genre || "").trim()) count += 1;
     if (String(filters.album || "").trim()) count += 1;
     if (Number(filters.minRating) > 0) count += 1;
+    if (filters.excludeVariants) count += 1;
     return count;
   }, [filters]);
 
@@ -223,6 +224,45 @@ export default function SearchFilterPanel({
                 ))}
               </select>
             </div>
+          </div>
+
+          <div
+            style={{
+              marginTop: "12px",
+              paddingTop: "10px",
+              borderTop: "1px solid var(--border)",
+              display: "flex",
+              alignItems: "center",
+            }}
+          >
+            <label
+              htmlFor="filter-exclude-variants"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "8px",
+                margin: 0,
+                fontSize: "12.5px",
+                color: "var(--text-secondary)",
+                cursor: "pointer",
+                userSelect: "none",
+              }}
+            >
+              <input
+                id="filter-exclude-variants"
+                type="checkbox"
+                checked={Boolean(filters.excludeVariants)}
+                onChange={(e) =>
+                  onChangeFilter("excludeVariants", e.target.checked)
+                }
+                style={{
+                  margin: 0,
+                  accentColor: "var(--accent)",
+                  cursor: "pointer",
+                }}
+              />
+              <span>Inst · Instrumental · 리믹스(Remix) 곡 제외</span>
+            </label>
           </div>
         </div>
       )}

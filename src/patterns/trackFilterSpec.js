@@ -143,3 +143,27 @@ export class MinRatingSpecification extends TrackSpecification {
     return count > 0 && avg >= this.minRating;
   }
 }
+
+// 8. Leaf 노드: 곡 제목 키워드 필터 (OrSpecification + NotSpecification 조합으로 Inst/리믹스 제외 등에 활용)
+export class TrackTitleKeywordSpecification extends TrackSpecification {
+  constructor(keyword, { matchWholeToken = false } = {}) {
+    super();
+    this.keyword = String(keyword || "").trim().toLowerCase();
+    this.matchWholeToken = Boolean(matchWholeToken);
+    if (this.keyword && this.matchWholeToken) {
+      const escaped = this.keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      this._tokenRegex = new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, "i");
+    } else {
+      this._tokenRegex = null;
+    }
+  }
+
+  isSatisfiedBy(track) {
+    if (!this.keyword) return false;
+    const title = String(track?.trackName || "");
+    if (this._tokenRegex) {
+      return this._tokenRegex.test(title);
+    }
+    return title.toLowerCase().includes(this.keyword);
+  }
+}

@@ -23,6 +23,7 @@ const INITIAL_SEARCH_FILTERS = {
   genre: "",
   album: "",
   minRating: 0,
+  excludeVariants: false,
 };
 
 // Firebase 로그인/회원가입 에러 코드별 사용자 안내 메시지

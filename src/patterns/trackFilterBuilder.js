@@ -4,6 +4,7 @@ import {
   GenreSpecification,
   MinRatingSpecification,
   ReleaseYearSpecification,
+  TrackTitleKeywordSpecification,
 } from "./trackFilterSpec.js";
 
 /**
@@ -65,6 +66,32 @@ export class TrackFilterBuilder {
     return this;
   }
 
+  /**
+   * OrSpecification으로 변형 음원 키워드(Inst / Instrumental / Remix / 리믹스) 합집합 명세를 만들고,
+   * NotSpecification으로 반전해 기존 조건 트리에 결합합니다.
+   */
+  withoutVariants(exclude = true) {
+    if (exclude) {
+      const variantSpec = new TrackTitleKeywordSpecification("inst", {
+        matchWholeToken: true,
+      })
+        .or(
+          new TrackTitleKeywordSpecification("instrumental", {
+            matchWholeToken: true,
+          })
+        )
+        .or(
+          new TrackTitleKeywordSpecification("remix", {
+            matchWholeToken: true,
+          })
+        )
+        .or(new TrackTitleKeywordSpecification("리믹스"));
+
+      this._specs.push(variantSpec.not());
+    }
+    return this;
+  }
+
   build() {
     if (this._specs.length === 0) {
       return new AllTracksSpecification();
@@ -81,12 +108,14 @@ export class TrackFilterBuilder {
     genre = "",
     album = "",
     minRating = 0,
+    excludeVariants = false,
   } = {}) {
     return new TrackFilterBuilder()
       .withYearRange(yearFrom, yearTo)
       .withGenre(genre)
       .withAlbum(album)
       .withMinRating(minRating)
+      .withoutVariants(Boolean(excludeVariants))
       .build();
   }
 }
