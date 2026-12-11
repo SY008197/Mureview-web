@@ -124,7 +124,7 @@ export function createReviewValidationChain() {
   const duplicateHandler = new DuplicateReviewValidationHandler();
   const ratingHandler = new RatingValidationHandler(1, 5);
   const emptyHandler = new EmptyCommentValidationHandler();
-  const lengthHandler = new LengthValidationHandler(2, 200);
+  const lengthHandler = new LengthValidationHandler(1, 200);
   const profanityHandler = new ProfanityValidationHandler();
 
   authHandler
