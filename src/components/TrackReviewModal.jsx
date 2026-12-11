@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { ReviewSorter, SORT_STRATEGIES } from "../patterns/reviewSortStrategy";
 import { reviewValidationChain } from "../patterns/reviewValidationChain";
+import { formatReviewDateTime } from "../utils/formatDateTime";
 
 function formatRatingScore(score) {
   const numeric = Number(score || 0);
@@ -220,9 +221,14 @@ export default function TrackReviewModal({
               {sortedTrackReviews.map((item) => (
                 <div className="review-modal-item" key={item.id}>
                   <div className="review-modal-item-top">
-                    <span className="review-modal-author">
-                      작성자: {item.authorName}
-                    </span>
+                    <div>
+                          <span className="review-modal-author">
+                            작성자: {item.authorName}
+                          </span>
+                          <span className="review-date" style={{ marginLeft: "16px" }}>
+                            {formatReviewDateTime(item.createdAt)}
+                          </span>
+                        </div>
                     <span className="review-modal-item-rating">
                       {"★".repeat(item.rating)}
                       <span className="review-modal-item-rating-num">
