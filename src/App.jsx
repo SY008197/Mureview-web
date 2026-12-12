@@ -595,10 +595,6 @@ const [theme, setTheme] = useState(getInitialTheme);
       : searchState.hasSearched()
       ? "검색 결과로 돌아가기"
       : "홈으로 돌아가기";
-  const loginBackLabel =
-    authReturnView === "trackDetail" && detailTrack
-      ? "음원 정보로 돌아가기"
-      : subpageBackLabel;
 
   return (
     <div>
@@ -678,7 +674,7 @@ const [theme, setTheme] = useState(getInitialTheme);
                 className={`btn ${activeView === "login" ? "btn-primary" : ""}`}
                 onClick={handleToggleLoginPage}
               >
-                {activeView === "login" ? "이전으로" : "로그인"}
+                로그인
               </button>
             )}
             <button
@@ -756,12 +752,7 @@ const [theme, setTheme] = useState(getInitialTheme);
       )}
 
       {!user && activeView === "login" ? (
-        <LoginPage
-          backLabel={loginBackLabel}
-          onBack={() => handleChangeView(authReturnView)}
-          onLogin={handleLogin}
-          onSignUp={handleSignUp}
-        />
+        <LoginPage onLogin={handleLogin} onSignUp={handleSignUp} />
       ) : user && activeView === "settings" ? (
         <SettingsPage
           key={profile?.uid || user.uid}

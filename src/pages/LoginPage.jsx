@@ -1,11 +1,6 @@
 import { useState } from "react";
 
-export default function LoginPage({
-  backLabel = "홈으로 돌아가기",
-  onBack,
-  onLogin,
-  onSignUp,
-}) {
+export default function LoginPage({ onLogin, onSignUp }) {
   const [mode, setMode] = useState("login"); // "login" | "signup"
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -75,11 +70,6 @@ export default function LoginPage({
               <span className="settings-eyebrow">Account</span>
               <h2>{isSignUp ? "회원가입" : "로그인"}</h2>
             </div>
-            {onBack && (
-              <button type="button" className="btn btn-default" onClick={onBack}>
-                {backLabel}
-              </button>
-            )}
           </div>
 
           <div className="settings-card login-card">
