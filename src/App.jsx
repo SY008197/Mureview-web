@@ -5,6 +5,7 @@ import { musicReviewFacade } from "./patterns/musicReviewFacade";
 import { reviewSubject, ReviewActivityLogger } from "./patterns/reviewObserver";
 import SettingsPage from "./pages/settingsPage";
 import TrackDetailPage from "./pages/TrackDetailPage";
+import RecommendPage from "./pages/RecommendPage";
 import TrackReviewModal from "./components/TrackReviewModal";
 import SearchFilterPanel from "./components/SearchFilterPanel";
 import { formatReviewDateTime } from "./utils/formatDateTime";
@@ -790,6 +791,8 @@ const [theme, setTheme] = useState(getInitialTheme);
           onOpenReviewModal={(trackForModal) => setSelectedTrack(trackForModal)}
           onDeleteReview={handleDeleteReview}
         />
+      ) : activeView === "recommend" ? (
+        <RecommendPage />
       ) : (
         <>
           <section className="music-search-section">
