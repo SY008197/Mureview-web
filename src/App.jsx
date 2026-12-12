@@ -6,6 +6,7 @@ import { reviewSubject, ReviewActivityLogger } from "./patterns/reviewObserver";
 import SettingsPage from "./pages/settingsPage";
 import TrackDetailPage from "./pages/TrackDetailPage";
 import RecommendPage from "./pages/RecommendPage";
+import ReviewsPage from "./pages/ReviewsPage";
 import TrackReviewModal from "./components/TrackReviewModal";
 import SearchFilterPanel from "./components/SearchFilterPanel";
 import { formatReviewDateTime } from "./utils/formatDateTime";
@@ -793,6 +794,14 @@ const [theme, setTheme] = useState(getInitialTheme);
         />
       ) : activeView === "recommend" ? (
         <RecommendPage />
+      ) : activeView === "reviews" ? (
+        <ReviewsPage
+          reviews={reviews}
+          loading={loading}
+          user={user}
+          onOpenTrackDetail={handleOpenReviewTrackDetail}
+          onDeleteReview={handleDeleteReview}
+        />
       ) : (
         <>
           <section className="music-search-section">

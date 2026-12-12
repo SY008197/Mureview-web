@@ -2321,3 +2321,26 @@ html[data-theme="light"] .recommend-music-tab:hover {
   color: var(--text-muted);
   line-height: 1.5;
 }
+
+/* =========================================================
+14. 상단 탭 페이지 — Reviews (15개 단위 페이지네이션)
+   ========================================================= */
+section.featured-places.reviews-tab-section {
+  padding-top: 44px !important;
+}
+
+.reviews-tab-summary {
+  margin: 8px 0 0 !important;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.reviews-tab-summary strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.featured-places .container > .reviews-tab-pagination {
+  grid-column: 1 / -1;
+  margin-top: 40px;
+}
