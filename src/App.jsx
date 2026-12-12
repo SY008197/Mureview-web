@@ -102,6 +102,7 @@ function getInitialTheme() {
 export default function App() {
   const [user, setUser] = useState(null);
   const [activeView, setActiveView] = useState("home");
+  const [lastMainView, setLastMainView] = useState("home");
 
   const profile = useSyncExternalStore(
     accountSettingsManager.subscribe,
@@ -222,13 +223,26 @@ const [theme, setTheme] = useState(getInitialTheme);
 
   const handleChangeView = (nextView) => {
     setErrorMsg("");
+    if (nextView === "home" || nextView === "recommend" || nextView === "reviews") {
+      setLastMainView(nextView);
+    }
     setActiveView(nextView);
+  };
+
+  const handleSelectTopTab = (tabKey) => {
+    setErrorMsg("");
+    setDetailTrack(null);
+    const nextView = activeView === tabKey ? "home" : tabKey;
+    setLastMainView(nextView);
+    setActiveView(nextView);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   // Mureview 로고 클릭 시 검색 결과와 팝업을 초기화하고 홈 화면으로 이동
   const handleGoHome = () => {
     searchRequestIdRef.current += 1;
     setErrorMsg("");
+    setLastMainView("home");
     setActiveView("home");
     setSearchTerm("");
     setSearchResults([]);
@@ -573,15 +587,47 @@ const [theme, setTheme] = useState(getInitialTheme);
 
   const headerDisplayName =
     (profile && profile.displayName) || (user && user.email) || "";
-  const subpageBackLabel = searchState.hasSearched()
-    ? "검색 결과로 돌아가기"
-    : "홈으로 돌아가기";
+  const subpageBackLabel =
+    lastMainView === "reviews"
+      ? "리뷰 탭으로 돌아가기"
+      : lastMainView === "recommend"
+      ? "추천 탭으로 돌아가기"
+      : searchState.hasSearched()
+      ? "검색 결과로 돌아가기"
+      : "홈으로 돌아가기";
 
   return (
     <div>
       <header id="header">
+        <div className="top-nav-tabs" role="tablist" aria-label="상단 탭 메뉴">
+          <div className="container top-nav-tabs-inner">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeView === "recommend"}
+              className={`top-nav-tab ${
+                activeView === "recommend" ? "active" : ""
+              }`}
+              onClick={() => handleSelectTopTab("recommend")}
+            >
+              recommend
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeView === "reviews"}
+              className={`top-nav-tab ${
+                activeView === "reviews" ? "active" : ""
+              }`}
+              onClick={() => handleSelectTopTab("reviews")}
+            >
+              reviews
+            </button>
+          </div>
+        </div>
+
         <div
-          className="container"
+          className="container header-main-row"
           style={{
             display: "flex",
             justifyContent: "space-between",
@@ -604,10 +650,12 @@ const [theme, setTheme] = useState(getInitialTheme);
                   type="button"
                   className="btn"
                   onClick={() =>
-                    handleChangeView(activeView === "settings" ? "home" : "settings")
+                    handleChangeView(
+                      activeView === "settings" ? lastMainView : "settings"
+                    )
                   }
                 >
-                  {activeView === "settings" ? "홈으로" : "마이 페이지"}
+                  {activeView === "settings" ? "이전으로" : "마이 페이지"}
                 </button>
                 <button
                   type="button"
@@ -723,7 +771,7 @@ const [theme, setTheme] = useState(getInitialTheme);
         <SettingsPage
           key={profile?.uid || user.uid}
           backLabel={subpageBackLabel}
-          onBack={() => handleChangeView("home")}
+          onBack={() => handleChangeView(lastMainView)}
           reviews={reviews}
           onDeleteReview={handleDeleteReview}
           activityLogs={activityLogs}
@@ -738,7 +786,7 @@ const [theme, setTheme] = useState(getInitialTheme);
           averageRating={detailTrackReviewSummary.averageRating}
           reviewCount={detailTrackReviewSummary.reviewCount}
           backLabel={subpageBackLabel}
-          onBack={() => handleChangeView("home")}
+          onBack={() => handleChangeView(lastMainView)}
           onOpenReviewModal={(trackForModal) => setSelectedTrack(trackForModal)}
           onDeleteReview={handleDeleteReview}
         />
