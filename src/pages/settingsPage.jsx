@@ -1,10 +1,16 @@
-import { useEffect, useState, useSyncExternalStore, useMemo } from "react";
+import { useState, useSyncExternalStore, useMemo } from "react";
 import { accountSettingsManager } from "../services/accountSettingsManager";
 import { ReviewSorter, SORT_STRATEGIES } from "../patterns/reviewSortStrategy";
+import { nicknameValidationChain } from "../patterns/reviewValidationChain";
 import { formatReviewDateTime } from "../utils/formatDateTime";
+
+function clampStarCount(rating) {
+  return Math.min(5, Math.max(0, Math.round(Number(rating) || 0)));
+}
 
 // 마이 페이지 컴포넌트 (좌측 사이드바: 설정 / 나의 리뷰 / 활동 로그)
 export default function SettingsPage({
+  backLabel = "홈으로 돌아가기",
   onBack,
   reviews = [],
   onDeleteReview,
@@ -23,8 +29,8 @@ export default function SettingsPage({
   // 현재 선택된 나의 리뷰 정렬
   const [sortType, setSortType] = useState("latest");
 
-  // 닉네임 변경 폼 상태
-  const [nickname, setNickname] = useState(profile ? profile.displayName : "");
+  // 닉네임 변경 폼 상태 (사용자가 직접 편집하기 전에는 싱글톤 프로필 닉네임을 표시)
+  const [nicknameDraft, setNicknameDraft] = useState(null);
   const [nicknameStatus, setNicknameStatus] = useState({ type: "", message: "" });
   const [isSavingNickname, setIsSavingNickname] = useState(false);
 
@@ -35,23 +41,8 @@ export default function SettingsPage({
   const [passwordStatus, setPasswordStatus] = useState({ type: "", message: "" });
   const [isSavingPassword, setIsSavingPassword] = useState(false);
 
-  const profileUid = profile ? profile.uid : "";
   const profileDisplayName = profile ? profile.displayName : "";
-
-  // 로그인 계정이 바뀌거나 닉네임이 갱신되면 입력값과 알림 상태를 초기화합니다.
-  useEffect(() => {
-    setNickname(profileDisplayName || "");
-    setNicknameStatus({ type: "", message: "" });
-    setPasswordStatus({ type: "", message: "" });
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
-  }, [profileUid, profileDisplayName]);
-
-  // 계정이 바뀌면 기본 탭(설정)으로 되돌립니다.
-  useEffect(() => {
-    setActiveTab("settings");
-  }, [profileUid]);
+  const nickname = nicknameDraft ?? profileDisplayName;
 
   // 현재 로그인한 사용자가 작성한 리뷰만 필터링 후 Strategy 패턴으로 정렬
   const myReviews = useMemo(
@@ -74,7 +65,7 @@ export default function SettingsPage({
               로그인 후 마이 페이지를 이용할 수 있습니다.
             </p>
             <button type="button" className="btn btn-default" onClick={onBack}>
-              홈으로 돌아가기
+              {backLabel}
             </button>
           </div>
         </div>
@@ -82,14 +73,27 @@ export default function SettingsPage({
     );
   }
 
-  // 닉네임 변경 제출 처리
+  // 닉네임 변경 제출 처리 (Chain of Responsibility로 공백·길이·비속어 사전 검증)
   const handleNicknameSubmit = async (e) => {
     e.preventDefault();
     setNicknameStatus({ type: "", message: "" });
 
+    const validation = nicknameValidationChain.handle({
+      user: profile,
+      nickname,
+    });
+    if (!validation.valid) {
+      setNicknameStatus({
+        type: "error",
+        message: validation.message,
+      });
+      return;
+    }
+
     try {
       setIsSavingNickname(true);
       await accountSettingsManager.updateNickname(nickname);
+      setNicknameDraft(null);
       setNicknameStatus({
         type: "success",
         message: "닉네임이 변경되었습니다. 새로 작성하는 리뷰부터 적용됩니다.",
@@ -147,7 +151,7 @@ export default function SettingsPage({
             <h2>마이 페이지</h2>
           </div>
           <button type="button" className="btn btn-default" onClick={onBack}>
-            홈으로 돌아가기
+            {backLabel}
           </button>
         </div>
 
@@ -229,7 +233,7 @@ export default function SettingsPage({
                           className="form-control"
                           placeholder="사용할 닉네임을 입력하세요"
                           value={nickname}
-                          onChange={(e) => setNickname(e.target.value)}
+                          onChange={(e) => setNicknameDraft(e.target.value)}
                           maxLength={20}
                           disabled={isSavingNickname}
                         />
@@ -381,9 +385,9 @@ export default function SettingsPage({
                             </div>
                             <div style={{ textAlign: "right" }}>
                               <div className="my-review-rating">
-                                {"★".repeat(item.rating)}
+                                {"★".repeat(clampStarCount(item.rating))}
                                 <span className="my-review-rating-num">
-                                  {item.rating}점
+                                  {clampStarCount(item.rating)}점
                                 </span>
                               </div>
                               <span

@@ -1,6 +1,7 @@
 import { reviewRepository } from "../repositories/reviewRepository";
 import { accountSettingsManager } from "../services/accountSettingsManager";
 import { ReviewFactory } from "./reviewFactory";
+import { reviewValidationChain } from "./reviewValidationChain";
 import { TrackFilterBuilder } from "./trackFilterBuilder";
 import { trackMetadataProxy } from "./trackMetadataProxy";
 
@@ -26,11 +27,13 @@ export class MusicReviewFacade {
     settingsManager = accountSettingsManager,
     factory = ReviewFactory,
     metadataProxy = trackMetadataProxy,
+    validationChain = reviewValidationChain,
   } = {}) {
     this._repository = repository;
     this._settingsManager = settingsManager;
     this._factory = factory;
     this._metadataProxy = metadataProxy;
+    this._validationChain = validationChain;
   }
 
   /** 전체 리뷰 목록 조회 */
@@ -50,10 +53,21 @@ export class MusicReviewFacade {
 
     // Subsystem 1: 멜론 검색 API 호출
     const response = await fetch(`/api/search?q=${encodeURIComponent(trimmedQuery)}`);
-    const data = await response.json();
+    const rawText = await response.text();
+    let data = null;
+    if (rawText) {
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        data = null;
+      }
+    }
 
-    if (!response.ok) {
-      throw new Error(data.error || "검색 요청에 실패했습니다.");
+    if (!response.ok || !data || typeof data !== "object") {
+      throw new Error(
+        (data && data.error) ||
+          "검색 서버 응답을 처리할 수 없습니다. 잠시 후 다시 시도해주세요."
+      );
     }
 
     const tracks = this._metadataProxy.mergeCachedMetadata(data.results || []);
@@ -147,20 +161,22 @@ export class MusicReviewFacade {
   }
 
   /**
-   * 특정 멜론 곡에 리뷰 등록 (인증 확인 -> 중복 차단 -> 팩토리 생성 -> DB 저장 -> 최신 목록 반환)
+   * 특정 멜론 곡에 리뷰 등록 (Chain of Responsibility 단일 검증 -> 팩토리 생성 -> DB 저장 -> 최신 목록 반환)
    */
   async submitTrackReview({ track, user, rating, comment }) {
-    if (!user || !user.uid) {
-      throw new Error("로그인 후 리뷰를 작성할 수 있습니다.");
-    }
+    const alreadyReviewed =
+      user && user.uid && track && track.id
+        ? await this._repository.hasUserReviewedTrack(track.id, user.uid)
+        : false;
 
-    // Subsystem 6: 동일 곡 중복 리뷰 여부 검사
-    const alreadyReviewed = await this._repository.hasUserReviewedTrack(
-      track.id,
-      user.uid
-    );
-    if (alreadyReviewed) {
-      throw new Error("이미 이 곡에 리뷰를 작성하셨습니다. 중복 작성은 불가능합니다.");
+    const validation = this._validationChain.handle({
+      user,
+      hasUserReviewed: alreadyReviewed,
+      rating,
+      comment,
+    });
+    if (!validation.valid) {
+      throw new Error(validation.message);
     }
 
     // Subsystem 4: 싱글톤에서 최신 사용자 프로필 조회

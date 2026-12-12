@@ -39,17 +39,25 @@ export class LatestSortStrategy {
   }
 }
 
-// 2. ConcreteStrategy 2: 별점 높은순
+// 2. ConcreteStrategy 2: 별점 높은순 (동점 시 최신순)
 export class HighRatingSortStrategy {
   sort(reviews) {
-    return [...reviews].sort((a, b) => Number(b.rating) - Number(a.rating));
+    return [...reviews].sort((a, b) => {
+      const diff = Number(b.rating || 0) - Number(a.rating || 0);
+      if (diff !== 0) return diff;
+      return getTimeValue(b.createdAt) - getTimeValue(a.createdAt);
+    });
   }
 }
 
-// 3. ConcreteStrategy 3: 별점 낮은순
+// 3. ConcreteStrategy 3: 별점 낮은순 (동점 시 최신순)
 export class LowRatingSortStrategy {
   sort(reviews) {
-    return [...reviews].sort((a, b) => Number(a.rating) - Number(b.rating));
+    return [...reviews].sort((a, b) => {
+      const diff = Number(a.rating || 0) - Number(b.rating || 0);
+      if (diff !== 0) return diff;
+      return getTimeValue(b.createdAt) - getTimeValue(a.createdAt);
+    });
   }
 }
 
@@ -93,6 +101,13 @@ export class TrackHighRatingSortStrategy {
 export class TrackLowRatingSortStrategy {
   sort(tracks) {
     return [...tracks].sort((a, b) => {
+      const aReviewed = Number(a.reviewCount || 0) > 0;
+      const bReviewed = Number(b.reviewCount || 0) > 0;
+      // 미평가 곡(0점, 리뷰 0개)이 실제 낮은 별점(1~2점) 곡보다 먼저 노출되지 않도록 후순위 배치
+      if (aReviewed !== bReviewed) {
+        return aReviewed ? -1 : 1;
+      }
+
       const diff = Number(a.averageRating || 0) - Number(b.averageRating || 0);
       if (diff !== 0) return diff;
       return Number(b.reviewCount || 0) - Number(a.reviewCount || 0);
@@ -111,7 +126,8 @@ export class TrackTitleSortStrategy {
 // Context: 주입된 전략(Strategy)에 따라 정렬을 위임 실행
 export class ReviewSorter {
   constructor(strategy = new LatestSortStrategy()) {
-    this.strategy = strategy;
+    this.strategy =
+      typeof strategy?.sort === "function" ? strategy : new LatestSortStrategy();
   }
 
   setStrategy(strategy) {
@@ -122,6 +138,9 @@ export class ReviewSorter {
   }
 
   execute(items) {
+    if (!Array.isArray(items)) {
+      return [];
+    }
     return this.strategy.sort(items);
   }
 }
