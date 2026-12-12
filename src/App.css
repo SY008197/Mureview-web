@@ -201,78 +201,61 @@ select.form-control option {
 }
 
 /* =========================================================
-   2. 상단 헤더 (#header) 및 최상단 탭창 (.top-nav-tabs)
+   2. 상단 헤더 (#header) 및 로고 옆 탭 (.header-nav-tabs)
    ========================================================= */
 #header {
   position: sticky;
   top: 0;
   z-index: 900;
-  padding: 0 !important;
-  background-color: rgba(9, 9, 11, 0.86) !important;
+  padding: 16px 0 !important;
+  background-color: rgba(9, 9, 11, 0.84) !important;
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--border) !important;
 }
 
-.top-nav-tabs {
-  border-bottom: 1px solid var(--border);
-  background-color: rgba(255, 255, 255, 0.02);
-}
-
-.top-nav-tabs-inner {
+.header-brand-nav {
   display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  padding-top: 8px;
-  padding-bottom: 0;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
 }
 
-.top-nav-tab {
-  position: relative;
+.header-nav-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+}
+
+.header-nav-tab {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 7px 18px 8px;
-  border: 1px solid transparent;
-  border-bottom: none;
-  border-radius: 10px 10px 0 0;
+  padding: 6px 14px;
+  border: none;
+  border-radius: 8px;
   background-color: transparent;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.01em;
   line-height: 1.2;
   cursor: pointer;
-  transition: color 0.16s ease, background-color 0.16s ease,
-    border-color 0.16s ease;
+  transition: color 0.15s ease, background-color 0.15s ease;
 }
 
-.top-nav-tab:hover {
+.header-nav-tab:hover {
   color: var(--text-primary);
-  background-color: rgba(255, 255, 255, 0.04);
+  background-color: rgba(255, 255, 255, 0.05);
 }
 
-.top-nav-tab.active {
-  color: var(--text-primary);
-  background-color: var(--bg-surface);
-  border-color: var(--border);
-}
-
-.top-nav-tab.active::after {
-  content: "";
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 0;
-  height: 2px;
-  border-radius: 999px;
-  background-color: var(--accent);
-}
-
-.header-main-row {
-  padding-top: 14px;
-  padding-bottom: 14px;
+.header-nav-tab.active {
+  background-color: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
 }
 
 #header .container {
@@ -2054,11 +2037,7 @@ html[data-theme="light"] #header {
   background-color: rgba(255, 255, 255, 0.88) !important;
 }
 
-html[data-theme="light"] .top-nav-tabs {
-  background-color: rgba(15, 23, 42, 0.03);
-}
-
-html[data-theme="light"] .top-nav-tab:hover {
+html[data-theme="light"] .header-nav-tab:hover {
   background-color: rgba(15, 23, 42, 0.05);
 }
 

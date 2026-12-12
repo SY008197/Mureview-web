@@ -601,47 +601,50 @@ const [theme, setTheme] = useState(getInitialTheme);
   return (
     <div>
       <header id="header">
-        <div className="top-nav-tabs" role="tablist" aria-label="상단 탭 메뉴">
-          <div className="container top-nav-tabs-inner">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeView === "recommend"}
-              className={`top-nav-tab ${
-                activeView === "recommend" ? "active" : ""
-              }`}
-              onClick={() => handleSelectTopTab("recommend")}
-            >
-              recommend
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeView === "reviews"}
-              className={`top-nav-tab ${
-                activeView === "reviews" ? "active" : ""
-              }`}
-              onClick={() => handleSelectTopTab("reviews")}
-            >
-              reviews
-            </button>
-          </div>
-        </div>
-
         <div
-          className="container header-main-row"
+          className="container"
           style={{
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
           }}
         >
-          <h3
-            style={{ margin: 0, cursor: "pointer" }}
-            onClick={handleGoHome}
-          >
-            Mureview
-          </h3>
+          <div className="header-brand-nav">
+            <h3
+              style={{ margin: 0, cursor: "pointer" }}
+              onClick={handleGoHome}
+            >
+              Mureview
+            </h3>
+            <nav
+              className="header-nav-tabs"
+              role="tablist"
+              aria-label="상단 탭 메뉴"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeView === "recommend"}
+                className={`header-nav-tab ${
+                  activeView === "recommend" ? "active" : ""
+                }`}
+                onClick={() => handleSelectTopTab("recommend")}
+              >
+                recommend
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeView === "reviews"}
+                className={`header-nav-tab ${
+                  activeView === "reviews" ? "active" : ""
+                }`}
+                onClick={() => handleSelectTopTab("reviews")}
+              >
+                reviews
+              </button>
+            </nav>
+          </div>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
             {user ? (
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
