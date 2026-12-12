@@ -7,6 +7,7 @@ import SettingsPage from "./pages/settingsPage";
 import TrackDetailPage from "./pages/TrackDetailPage";
 import RecommendPage from "./pages/RecommendPage";
 import ReviewsPage from "./pages/ReviewsPage";
+import LoginPage from "./pages/LoginPage";
 import TrackReviewModal from "./components/TrackReviewModal";
 import SearchFilterPanel from "./components/SearchFilterPanel";
 import { formatReviewDateTime } from "./utils/formatDateTime";
@@ -114,9 +115,8 @@ export default function App() {
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
-
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [authReturnView, setAuthReturnView] = useState("home");
+  const authReturnViewRef = useRef("home");
 
   const [searchTerm, setSearchTerm] = useState("");
   const [searchResults, setSearchResults] = useState([]);
@@ -180,9 +180,10 @@ const [theme, setTheme] = useState(getInitialTheme);
       setErrorMsg("");
 
       if (currentUser) {
-        setEmail("");
-        setPassword("");
         setActivityLogs(loadActivityLogs(currentUser.uid));
+        setActiveView((prev) =>
+          prev === "login" ? authReturnViewRef.current : prev
+        );
       } else {
         setActiveView((prev) => (prev === "settings" ? "home" : prev));
         setActivityLogs([]); // 화면 상태만 비우고 localStorage는 유지
@@ -229,6 +230,21 @@ const [theme, setTheme] = useState(getInitialTheme);
       setLastMainView(nextView);
     }
     setActiveView(nextView);
+  };
+
+  const handleToggleLoginPage = () => {
+    setErrorMsg("");
+    setSelectedTrack(null);
+    if (activeView === "login") {
+      setActiveView(authReturnView);
+      return;
+    }
+    const targetReturnView =
+      activeView === "trackDetail" && detailTrack ? "trackDetail" : lastMainView;
+    authReturnViewRef.current = targetReturnView;
+    setAuthReturnView(targetReturnView);
+    setActiveView("login");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleSelectTopTab = (tabKey) => {
@@ -282,43 +298,25 @@ const [theme, setTheme] = useState(getInitialTheme);
     });
   };
 
-  const handleLogin = async () => {
+  const handleLogin = async (emailInput, passwordInput) => {
     setErrorMsg("");
-    const trimmedEmail = email.trim();
-
-    if (!trimmedEmail) {
-      setErrorMsg("이메일을 입력해주세요.");
-      return;
-    }
-    if (!password) {
-      setErrorMsg("비밀번호를 입력해주세요.");
-      return;
-    }
-
     try {
-      await authService.login(trimmedEmail, password);
+      await authService.login(emailInput, passwordInput);
     } catch (err) {
-      setErrorMsg(getAuthErrorMessage(err, "로그인에 실패했습니다. 다시 시도해주세요."));
+      throw new Error(
+        getAuthErrorMessage(err, "로그인에 실패했습니다. 다시 시도해주세요.")
+      );
     }
   };
 
-  const handleSignUp = async () => {
+  const handleSignUp = async (emailInput, passwordInput) => {
     setErrorMsg("");
-    const trimmedEmail = email.trim();
-
-    if (!trimmedEmail) {
-      setErrorMsg("이메일을 입력해주세요.");
-      return;
-    }
-    if (!password) {
-      setErrorMsg("비밀번호를 입력해주세요.");
-      return;
-    }
-
     try {
-      await authService.signUp(trimmedEmail, password, "");
+      await authService.signUp(emailInput, passwordInput, "");
     } catch (err) {
-      setErrorMsg(getAuthErrorMessage(err, "회원가입에 실패했습니다. 다시 시도해주세요."));
+      throw new Error(
+        getAuthErrorMessage(err, "회원가입에 실패했습니다. 다시 시도해주세요.")
+      );
     }
   };
 
@@ -597,6 +595,10 @@ const [theme, setTheme] = useState(getInitialTheme);
       : searchState.hasSearched()
       ? "검색 결과로 돌아가기"
       : "홈으로 돌아가기";
+  const loginBackLabel =
+    authReturnView === "trackDetail" && detailTrack
+      ? "음원 정보로 돌아가기"
+      : subpageBackLabel;
 
   return (
     <div>
@@ -671,32 +673,13 @@ const [theme, setTheme] = useState(getInitialTheme);
                 </button>
               </div>
             ) : (
-              <form
-                style={{ display: "flex", gap: "8px", flexWrap: "wrap", margin: 0 }}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleLogin();
-                }}
+              <button
+                type="button"
+                className={`btn ${activeView === "login" ? "btn-primary" : ""}`}
+                onClick={handleToggleLoginPage}
               >
-                <input
-                  type="email"
-                  placeholder="이메일"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-                <input
-                  type="password"
-                  placeholder="비밀번호(6자 이상)"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-                <button type="submit" className="btn">
-                  로그인
-                </button>
-                <button type="button" className="btn" onClick={handleSignUp}>
-                  회원가입
-                </button>
-              </form>
+                {activeView === "login" ? "이전으로" : "로그인"}
+              </button>
             )}
             <button
               type="button"
@@ -772,7 +755,14 @@ const [theme, setTheme] = useState(getInitialTheme);
         </div>
       )}
 
-      {user && activeView === "settings" ? (
+      {!user && activeView === "login" ? (
+        <LoginPage
+          backLabel={loginBackLabel}
+          onBack={() => handleChangeView(authReturnView)}
+          onLogin={handleLogin}
+          onSignUp={handleSignUp}
+        />
+      ) : user && activeView === "settings" ? (
         <SettingsPage
           key={profile?.uid || user.uid}
           backLabel={subpageBackLabel}

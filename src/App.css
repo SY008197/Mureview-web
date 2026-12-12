@@ -2323,3 +2323,93 @@ section.featured-places.reviews-tab-section {
   grid-column: 1 / -1;
   margin-top: 40px;
 }
+
+/* =========================================================
+15. 로그인 / 회원가입 전용 페이지 (LoginPage.jsx)
+   ========================================================= */
+.login-section {
+  background-color: var(--bg-canvas);
+  flex: 1;
+  padding: 56px 0 84px;
+}
+
+.login-card-wrap {
+  max-width: 460px;
+  margin: 0 auto;
+}
+
+.login-page-header {
+  margin-bottom: 20px;
+}
+
+.login-card {
+  padding: 28px;
+}
+
+.login-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 18px;
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.login-mode-tab {
+  padding: 9px 12px;
+  border: none;
+  border-radius: 9px;
+  background-color: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.login-mode-tab:hover:not(:disabled) {
+  color: var(--text-primary);
+}
+
+.login-mode-tab.active {
+  background-color: var(--btn-primary-bg);
+  color: var(--btn-primary-text);
+}
+
+.login-submit-btn {
+  width: 100%;
+  height: 42px;
+  margin-top: 6px;
+}
+
+.login-switch-row {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.login-switch-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.login-switch-link:hover:not(:disabled) {
+  color: var(--accent);
+}
