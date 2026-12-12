@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { ReviewSorter, SORT_STRATEGIES } from "../patterns/reviewSortStrategy";
 import { reviewValidationChain } from "../patterns/reviewValidationChain";
+import { formatReviewDateTime } from "../utils/formatDateTime";
 
 function formatRatingScore(score) {
   const numeric = Number(score || 0);
@@ -173,7 +174,7 @@ export default function TrackReviewModal({
                 <input
                   type="text"
                   className="form-control review-modal-comment-input"
-                  placeholder="이 곡에 대한 한줄평을 입력하세요 (2~200자)"
+                  placeholder="이 곡에 대한 한줄평을 입력하세요 (1~200자)"
                   value={comment}
                   onChange={(e) => setComment(e.target.value)}
                   maxLength={200}
@@ -223,9 +224,14 @@ export default function TrackReviewModal({
               {sortedTrackReviews.map((item) => (
                 <div className="review-modal-item" key={item.id}>
                   <div className="review-modal-item-top">
-                    <span className="review-modal-author">
-                      작성자: {item.authorName}
-                    </span>
+                    <div>
+                          <span className="review-modal-author">
+                            작성자: {item.authorName}
+                          </span>
+                          <span className="review-date" style={{ marginLeft: "16px" }}>
+                            {formatReviewDateTime(item.createdAt)}
+                          </span>
+                        </div>
                     <span className="review-modal-item-rating">
                       {"★".repeat(clampStarCount(item.rating))}
                       <span className="review-modal-item-rating-num">

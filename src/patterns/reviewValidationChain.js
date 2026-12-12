@@ -102,7 +102,7 @@ export class EmptyCommentValidationHandler extends ValidationHandler {
 // 5. 글자 수 범위 확인 핸들러 (범용 필드 재사용 지원)
 export class LengthValidationHandler extends ValidationHandler {
   constructor(
-    minLength = 2,
+    minLength = 1,
     maxLength = 200,
     { fieldKey = "comment", fieldLabel = "한줄평" } = {}
   ) {
@@ -158,7 +158,7 @@ export class ProfanityValidationHandler extends ValidationHandler {
   }
 }
 
-// 체인 조립 1: 음원 리뷰 등록 검증 체인 (인증 -> 중복 -> 별점 -> 필수 입력 -> 2~200자 -> 비속어)
+// 체인 조립 1: 음원 리뷰 등록 검증 체인 (인증 -> 중복 -> 별점 -> 필수 입력 -> 1~200자 -> 비속어)
 export function createReviewValidationChain() {
   const authHandler = new AuthValidationHandler("리뷰를 작성");
   const duplicateHandler = new DuplicateReviewValidationHandler();
@@ -167,7 +167,7 @@ export function createReviewValidationChain() {
     "comment",
     "한줄평을 입력해주세요."
   );
-  const lengthHandler = new LengthValidationHandler(2, 200, {
+  const lengthHandler = new LengthValidationHandler(1, 200, {
     fieldKey: "comment",
     fieldLabel: "한줄평",
   });

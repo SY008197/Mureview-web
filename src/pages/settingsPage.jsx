@@ -2,6 +2,7 @@ import { useState, useSyncExternalStore, useMemo } from "react";
 import { accountSettingsManager } from "../services/accountSettingsManager";
 import { ReviewSorter, SORT_STRATEGIES } from "../patterns/reviewSortStrategy";
 import { nicknameValidationChain } from "../patterns/reviewValidationChain";
+import { formatReviewDateTime } from "../utils/formatDateTime";
 
 function clampStarCount(rating) {
   return Math.min(5, Math.max(0, Math.round(Number(rating) || 0)));
@@ -150,7 +151,7 @@ export default function SettingsPage({
             <h2>마이 페이지</h2>
           </div>
           <button type="button" className="btn btn-default" onClick={onBack}>
-            홈으로 돌아가기
+            {backLabel}
           </button>
         </div>
 
@@ -382,10 +383,18 @@ export default function SettingsPage({
                               <h4 className="my-review-song">{item.songTitle}</h4>
                               <span className="my-review-artist">{item.artist}</span>
                             </div>
-                            <div className="my-review-rating">
-                              {"★".repeat(clampStarCount(item.rating))}
-                              <span className="my-review-rating-num">
-                                {clampStarCount(item.rating)}점
+                            <div style={{ textAlign: "right" }}>
+                              <div className="my-review-rating">
+                                {"★".repeat(clampStarCount(item.rating))}
+                                <span className="my-review-rating-num">
+                                  {clampStarCount(item.rating)}점
+                                </span>
+                              </div>
+                              <span
+                                className="my-review-artist"
+                                style={{ display: "block", marginTop: "4px", whiteSpace: "nowrap" }}
+                              >
+                                {formatReviewDateTime(item.createdAt)}
                               </span>
                             </div>
                           </div>

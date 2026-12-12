@@ -79,9 +79,6 @@ export class ReviewFactory {
     if (!trimmedComment) {
       throw new Error("한줄평을 입력해주세요.");
     }
-    if (trimmedComment.length < 2) {
-      throw new Error("한줄평은 최소 2자 이상 입력해주세요.");
-    }
     if (trimmedComment.length > 200) {
       throw new Error("한줄평은 최대 200자까지 입력할 수 있습니다.");
     }

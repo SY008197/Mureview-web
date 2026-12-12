@@ -2119,3 +2119,12 @@ html[data-theme="light"] .track-detail-album-desc::-webkit-scrollbar-thumb,
 html[data-theme="light"] .review-modal::-webkit-scrollbar-thumb {
   background-color: rgba(15, 23, 42, 0.2);
 }
+
+/* =========================================================
+12. 리뷰 날짜 표시
+   ========================================================= */
+.review-date {
+  font-size: 1rem;
+  color: var(--text-muted, #94a3b8);
+  white-space: nowrap;
+}

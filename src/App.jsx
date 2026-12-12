@@ -7,6 +7,7 @@ import SettingsPage from "./pages/settingsPage";
 import TrackDetailPage from "./pages/TrackDetailPage";
 import TrackReviewModal from "./components/TrackReviewModal";
 import SearchFilterPanel from "./components/SearchFilterPanel";
+import { formatReviewDateTime } from "./utils/formatDateTime";
 import {
   ReviewSorter,
   SORT_STRATEGIES,
@@ -1086,6 +1087,7 @@ const [theme, setTheme] = useState(getInitialTheme);
                             </h4>
                             <span className="recent-review-artist">{item.artist}</span>
                             <span className="recent-review-author">작성자: {item.authorName}</span>
+                            <span className="review-date">{formatReviewDateTime(item.createdAt)}</span>
                             <p className="recent-review-comment">{item.comment}</p>
                             {user && user.uid === item.ownerId && (
                               <div className="row">
