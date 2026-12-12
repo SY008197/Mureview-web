@@ -8,6 +8,15 @@ function formatRatingScore(score) {
   return Number.isInteger(numeric) ? `${numeric}` : numeric.toFixed(1);
 }
 
+function clampStarCount(rating) {
+  return Math.min(5, Math.max(0, Math.round(Number(rating) || 0)));
+}
+
+function handleArtworkFallback(e) {
+  e.currentTarget.onerror = null;
+  e.currentTarget.src = "/img/featured_item_1.jpg";
+}
+
 /**
  * 검색한 음원의 리뷰 조회 및 작성을 위한 팝업 모달 컴포넌트
  * - 비로그인 사용자도 다른 사람들의 리뷰 목록을 확인할 수 있습니다.
@@ -29,14 +38,6 @@ export default function TrackReviewModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [sortType, setSortType] = useState("latest");
-
-  useEffect(() => {
-    setRating(5);
-    setComment("");
-    setFormError("");
-    setIsSubmitting(false);
-    setSortType("latest");
-  }, [track?.id]);
 
   useEffect(() => {
     if (!track) return undefined;
@@ -124,6 +125,7 @@ export default function TrackReviewModal({
             src={track.artworkUrl || "/img/featured_item_1.jpg"}
             alt={track.trackName}
             referrerPolicy="no-referrer"
+            onError={handleArtworkFallback}
           />
           <div className="review-modal-track-meta">
             <h4 className="review-modal-track-title">{track.trackName}</h4>
@@ -172,9 +174,10 @@ export default function TrackReviewModal({
                 <input
                   type="text"
                   className="form-control review-modal-comment-input"
-                  placeholder="이 곡에 대한 한줄평을 입력하세요"
+                  placeholder="이 곡에 대한 한줄평을 입력하세요 (1~200자)"
                   value={comment}
                   onChange={(e) => setComment(e.target.value)}
+                  maxLength={200}
                   disabled={isSubmitting}
                 />
                 <button
@@ -230,9 +233,9 @@ export default function TrackReviewModal({
                           </span>
                         </div>
                     <span className="review-modal-item-rating">
-                      {"★".repeat(item.rating)}
+                      {"★".repeat(clampStarCount(item.rating))}
                       <span className="review-modal-item-rating-num">
-                        {item.rating}점
+                        {clampStarCount(item.rating)}점
                       </span>
                     </span>
                   </div>

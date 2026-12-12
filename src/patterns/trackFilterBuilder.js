@@ -4,6 +4,7 @@ import {
   GenreSpecification,
   MinRatingSpecification,
   ReleaseYearSpecification,
+  TrackTitleKeywordSpecification,
 } from "./trackFilterSpec.js";
 
 /**
@@ -19,13 +20,18 @@ export class TrackFilterBuilder {
   }
 
   withYearRange(yearFrom, yearTo) {
-    const hasFrom = yearFrom !== null && yearFrom !== undefined && String(yearFrom).trim() !== "";
-    const hasTo = yearTo !== null && yearTo !== undefined && String(yearTo).trim() !== "";
+    const parseValidYear = (raw) => {
+      if (raw === null || raw === undefined || String(raw).trim() === "") {
+        return null;
+      }
+      const numeric = Number(raw);
+      return Number.isFinite(numeric) && numeric > 0 ? Math.trunc(numeric) : null;
+    };
 
-    if (hasFrom || hasTo) {
-      let minYear = hasFrom ? Number(yearFrom) : null;
-      let maxYear = hasTo ? Number(yearTo) : null;
+    let minYear = parseValidYear(yearFrom);
+    let maxYear = parseValidYear(yearTo);
 
+    if (minYear !== null || maxYear !== null) {
       // 시작 연도가 종료 연도보다 크게 입력된 경우 자동 보정
       if (minYear !== null && maxYear !== null && minYear > maxYear) {
         [minYear, maxYear] = [maxYear, minYear];
@@ -60,6 +66,32 @@ export class TrackFilterBuilder {
     return this;
   }
 
+  /**
+   * OrSpecification으로 변형 음원 키워드(Inst / Instrumental / Remix / 리믹스) 합집합 명세를 만들고,
+   * NotSpecification으로 반전해 기존 조건 트리에 결합합니다.
+   */
+  withoutVariants(exclude = true) {
+    if (exclude) {
+      const variantSpec = new TrackTitleKeywordSpecification("inst", {
+        matchWholeToken: true,
+      })
+        .or(
+          new TrackTitleKeywordSpecification("instrumental", {
+            matchWholeToken: true,
+          })
+        )
+        .or(
+          new TrackTitleKeywordSpecification("remix", {
+            matchWholeToken: true,
+          })
+        )
+        .or(new TrackTitleKeywordSpecification("리믹스"));
+
+      this._specs.push(variantSpec.not());
+    }
+    return this;
+  }
+
   build() {
     if (this._specs.length === 0) {
       return new AllTracksSpecification();
@@ -76,12 +108,14 @@ export class TrackFilterBuilder {
     genre = "",
     album = "",
     minRating = 0,
+    excludeVariants = false,
   } = {}) {
     return new TrackFilterBuilder()
       .withYearRange(yearFrom, yearTo)
       .withGenre(genre)
       .withAlbum(album)
       .withMinRating(minRating)
+      .withoutVariants(Boolean(excludeVariants))
       .build();
   }
 }

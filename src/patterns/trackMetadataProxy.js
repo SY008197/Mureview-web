@@ -7,6 +7,32 @@
  * 캐시에 없는 곡만 선별하여 백엔드(/api/tracks/metadata, /api/tracks/detail)에 지연(Lazy) 요청합니다.
  */
 
+const MAX_IDS_PER_REQUEST = 30;
+const DEFAULT_ARTWORK_URL = "/img/featured_item_1.jpg";
+
+async function parseJsonSafely(response, fallbackErrorMessage) {
+  const rawText = await response.text();
+  let data = null;
+
+  if (rawText) {
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      data = null;
+    }
+  }
+
+  if (!response.ok) {
+    throw new Error((data && data.error) || fallbackErrorMessage);
+  }
+
+  if (!data || typeof data !== "object") {
+    throw new Error(fallbackErrorMessage);
+  }
+
+  return data;
+}
+
 // RealSubject: 실제 백엔드 메타데이터 / 상세 정보 API 호출기
 class RemoteTrackMetadataService {
   async fetchMetadataByIds(trackIds = []) {
@@ -14,15 +40,26 @@ class RemoteTrackMetadataService {
       return {};
     }
 
-    const query = encodeURIComponent(trackIds.join(","));
-    const response = await fetch(`/api/tracks/metadata?ids=${query}`);
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || "음원 상세 정보를 불러오지 못했습니다.");
+    const uniqueIds = Array.from(
+      new Set(trackIds.map((id) => String(id || "").trim()).filter(Boolean))
+    );
+    if (uniqueIds.length === 0) {
+      return {};
     }
 
-    return data.metadata || {};
+    const mergedMetadata = {};
+    for (let i = 0; i < uniqueIds.length; i += MAX_IDS_PER_REQUEST) {
+      const chunk = uniqueIds.slice(i, i + MAX_IDS_PER_REQUEST);
+      const query = encodeURIComponent(chunk.join(","));
+      const response = await fetch(`/api/tracks/metadata?ids=${query}`);
+      const data = await parseJsonSafely(
+        response,
+        "음원 상세 정보를 불러오지 못했습니다."
+      );
+      Object.assign(mergedMetadata, data.metadata || {});
+    }
+
+    return mergedMetadata;
   }
 
   async fetchTrackDetail(trackId) {
@@ -33,11 +70,10 @@ class RemoteTrackMetadataService {
     const response = await fetch(
       `/api/tracks/detail?id=${encodeURIComponent(trackId)}`
     );
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || "음원 상세 정보를 불러오지 못했습니다.");
-    }
+    const data = await parseJsonSafely(
+      response,
+      "음원 상세 정보를 불러오지 못했습니다."
+    );
 
     return data.detail || null;
   }
@@ -93,12 +129,21 @@ export class TrackMetadataProxy {
         .fetchMetadataByIds(missingIds)
         .then((metadataMap) => {
           missingIds.forEach((id) => {
-            const info = metadataMap[id] || {
-              releaseDate: "",
-              releaseYear: null,
-              genre: "",
-            };
-            this._cache.set(id, info);
+            const info = metadataMap[id];
+            if (
+              info &&
+              (info.releaseDate ||
+                info.releaseYear !== null ||
+                info.genre ||
+                info.artworkUrl)
+            ) {
+              this._cache.set(id, {
+                releaseDate: info.releaseDate || "",
+                releaseYear: info.releaseYear ?? null,
+                genre: info.genre || "",
+                artworkUrl: info.artworkUrl || "",
+              });
+            }
           });
           return metadataMap;
         })
@@ -140,11 +185,20 @@ export class TrackMetadataProxy {
         if (detail) {
           this._detailCache.set(trackId, detail);
           // 기본 메타데이터 캐시도 함께 동기화해 상세 필터 재사용성 향상
-          if (detail.releaseDate || detail.releaseYear !== null || detail.genre) {
+          if (
+            detail.releaseDate ||
+            detail.releaseYear !== null ||
+            detail.genre ||
+            detail.artworkUrl
+          ) {
             this._cache.set(trackId, {
               releaseDate: detail.releaseDate || "",
               releaseYear: detail.releaseYear ?? null,
               genre: detail.genre || "",
+              artworkUrl:
+                detail.artworkUrl && detail.artworkUrl !== DEFAULT_ARTWORK_URL
+                  ? detail.artworkUrl
+                  : "",
             });
           }
         }
@@ -167,8 +221,15 @@ export class TrackMetadataProxy {
       if (!cached) {
         return track;
       }
+      const nextArtworkUrl =
+        (!track.artworkUrl || track.artworkUrl === DEFAULT_ARTWORK_URL) &&
+        cached.artworkUrl
+          ? cached.artworkUrl
+          : track.artworkUrl;
+
       return {
         ...track,
+        artworkUrl: nextArtworkUrl,
         releaseDate: cached.releaseDate || track.releaseDate || "",
         releaseYear: cached.releaseYear ?? track.releaseYear ?? null,
         genre: cached.genre || track.genre || "",

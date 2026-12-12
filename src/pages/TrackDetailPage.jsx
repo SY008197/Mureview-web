@@ -7,6 +7,15 @@ function formatRatingScore(score) {
   return Number.isInteger(numeric) ? `${numeric}` : numeric.toFixed(1);
 }
 
+function clampStarCount(rating) {
+  return Math.min(5, Math.max(0, Math.round(Number(rating) || 0)));
+}
+
+function handleArtworkFallback(e) {
+  e.currentTarget.onerror = null;
+  e.currentTarget.src = "/img/featured_item_1.jpg";
+}
+
 /**
  * 음원 상세 정보 전용 페이지 (SettingsPage와 동일한 전용 페이지 구조)
  * - 멜론에서 추출한 가사, 앨범명, 발매일, 장르, 발매사(유통사), 기획사, FLAC, 참여진, 앨범 소개를 표시합니다.
@@ -60,27 +69,11 @@ export default function TrackDetailPage({
   }, []);
 
   useEffect(() => {
-    setReviewSortType("latest");
-
-    if (!trackId) {
-      setDetail(null);
-      setIsLoading(false);
-      setErrorMsg("");
-      return;
-    }
-
-    let isCancelled = false;
-    const cached = musicReviewFacade.getCachedTrackDetail(trackId);
-    if (cached) {
-      setDetail(cached);
-      setIsLoading(false);
-      setErrorMsg("");
+    if (!trackId || musicReviewFacade.getCachedTrackDetail(trackId)) {
       return undefined;
     }
 
-    setDetail(null);
-    setIsLoading(true);
-    setErrorMsg("");
+    let isCancelled = false;
 
     musicReviewFacade
       .getTrackDetail(trackId)
@@ -203,6 +196,7 @@ export default function TrackDetailPage({
               src={displayArtwork}
               alt={displayTitle}
               referrerPolicy="no-referrer"
+              onError={handleArtworkFallback}
             />
           </div>
 
@@ -353,9 +347,9 @@ export default function TrackDetailPage({
                       작성자: {item.authorName}
                     </span>
                     <span className="review-modal-item-rating">
-                      {"★".repeat(item.rating)}
+                      {"★".repeat(clampStarCount(item.rating))}
                       <span className="review-modal-item-rating-num">
-                        {item.rating}점
+                        {clampStarCount(item.rating)}점
                       </span>
                     </span>
                   </div>

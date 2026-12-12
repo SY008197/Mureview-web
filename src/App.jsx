@@ -13,13 +13,7 @@ import {
   SORT_STRATEGIES,
   TRACK_SORT_STRATEGIES,
 } from "./patterns/reviewSortStrategy";
-import {
-  IdleSearchState,
-  LoadingSearchState,
-  SuccessSearchState,
-  EmptySearchState,
-  ErrorSearchState,
-} from "./patterns/searchState";
+import { SearchStateContext } from "./patterns/searchState";
 import "./App.css";
 
 const SEARCH_RESULTS_PER_PAGE = 15;
@@ -30,6 +24,7 @@ const INITIAL_SEARCH_FILTERS = {
   genre: "",
   album: "",
   minRating: 0,
+  excludeVariants: false,
 };
 
 // Firebase 로그인/회원가입 에러 코드별 사용자 안내 메시지
@@ -60,6 +55,15 @@ function getAuthErrorMessage(error, fallbackMessage) {
 function formatRatingScore(score) {
   const numeric = Number(score || 0);
   return Number.isInteger(numeric) ? `${numeric}` : numeric.toFixed(1);
+}
+
+function clampStarCount(rating) {
+  return Math.min(5, Math.max(0, Math.round(Number(rating) || 0)));
+}
+
+function handleArtworkFallback(e) {
+  e.currentTarget.onerror = null;
+  e.currentTarget.src = "/img/featured_item_1.jpg";
 }
 
 function getLogStorageKey(uid) {
@@ -113,8 +117,12 @@ export default function App() {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [searchResults, setSearchResults] = useState([]);
-  // 검색 상태 관리 (State 패턴)
-  const [searchState, setSearchState] = useState(() => new IdleSearchState());
+  // 검색 상태 관리 (State 패턴: 구체 상태 클래스 결합 없이 SearchStateContext에 전이 위임)
+  const [searchContext] = useState(() => new SearchStateContext());
+  const searchState = useSyncExternalStore(
+    searchContext.subscribe,
+    searchContext.getSnapshot
+  );
   const [selectedTrack, setSelectedTrack] = useState(null);
   const [detailTrack, setDetailTrack] = useState(null);
   const [currentSearchPage, setCurrentSearchPage] = useState(1);
@@ -126,6 +134,7 @@ export default function App() {
   const [isLoadingMetadata, setIsLoadingMetadata] = useState(false);
   const [metadataError, setMetadataError] = useState("");
   const metadataLoadedBatchRef = useRef("");
+  const searchRequestIdRef = useRef(0);
 
   // 옵저버 패턴 알림 및 활동 로그 상태
   const [toastMessage, setToastMessage] = useState("");
@@ -146,6 +155,14 @@ const [theme, setTheme] = useState(getInitialTheme);
   const handleToggleTheme = () => {
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));
   };
+
+  useEffect(() => {
+    if (!toastMessage) return undefined;
+    const timer = setTimeout(() => {
+      setToastMessage("");
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [toastMessage]);
 
   const userRef = useRef(null);
 
@@ -210,18 +227,20 @@ const [theme, setTheme] = useState(getInitialTheme);
 
   // Mureview 로고 클릭 시 검색 결과와 팝업을 초기화하고 홈 화면으로 이동
   const handleGoHome = () => {
+    searchRequestIdRef.current += 1;
     setErrorMsg("");
     setActiveView("home");
     setSearchTerm("");
     setSearchResults([]);
-    // 검색 상태를 초기 대기 상태로 재설정(State 패턴)
-    setSearchState(new IdleSearchState());
+    // 검색 상태를 초기 대기 상태로 전이 위임(State 패턴)
+    searchContext.reset();
     setSelectedTrack(null);
     setDetailTrack(null);
     setCurrentSearchPage(1);
     setSearchSortType("default");
     setIsFilterOpen(false);
     setSearchFilters(INITIAL_SEARCH_FILTERS);
+    setIsLoadingMetadata(false);
     setMetadataError("");
     metadataLoadedBatchRef.current = "";
   };
@@ -287,32 +306,47 @@ const [theme, setTheme] = useState(getInitialTheme);
     }
   };
 
-  // Facade를 통해 전체 리뷰 조회
-  const fetchReviews = async () => {
-    try {
-      setLoading(true);
-      setErrorMsg("");
-      const data = await musicReviewFacade.getAllReviews();
-      setReviews(data);
-    } catch (err) {
-      setErrorMsg("리뷰 목록을 불러오지 못했습니다: " + err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  // Facade를 통해 초기 전체 리뷰 목록 조회
   useEffect(() => {
-    fetchReviews();
+    let isCancelled = false;
+
+    musicReviewFacade
+      .getAllReviews()
+      .then((data) => {
+        if (!isCancelled) {
+          setReviews(data);
+        }
+      })
+      .catch((err) => {
+        if (!isCancelled) {
+          setErrorMsg("리뷰 목록을 불러오지 못했습니다: " + err.message);
+        }
+      })
+      .finally(() => {
+        if (!isCancelled) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      isCancelled = true;
+    };
   }, []);
 
   // 상세 필터 오픈 또는 최신순 정렬 시 현재 검색 결과의 발매일·장르를 Caching Proxy로 지연 조회
-  const loadSearchResultsMetadata = async (tracksToEnrich) => {
+  const loadSearchResultsMetadata = async (
+    tracksToEnrich,
+    {
+      requestId = searchRequestIdRef.current,
+      force = false,
+    } = {}
+  ) => {
     if (!Array.isArray(tracksToEnrich) || tracksToEnrich.length === 0) {
       return;
     }
 
     const batchKey = tracksToEnrich.map((t) => t.id).join(",");
-    if (metadataLoadedBatchRef.current === batchKey) {
+    if (!force && metadataLoadedBatchRef.current === batchKey) {
       return;
     }
 
@@ -320,14 +354,22 @@ const [theme, setTheme] = useState(getInitialTheme);
       setIsLoadingMetadata(true);
       setMetadataError("");
       const enriched = await musicReviewFacade.enrichTracksWithMetadata(tracksToEnrich);
+      if (searchRequestIdRef.current !== requestId) {
+        return;
+      }
       metadataLoadedBatchRef.current = batchKey;
       setSearchResults(enriched);
     } catch (err) {
+      if (searchRequestIdRef.current !== requestId) {
+        return;
+      }
       setMetadataError(
         err.message || "연도·장르 정보를 불러오지 못했습니다. 잠시 후 다시 시도해주세요."
       );
     } finally {
-      setIsLoadingMetadata(false);
+      if (searchRequestIdRef.current === requestId) {
+        setIsLoadingMetadata(false);
+      }
     }
   };
 
@@ -335,10 +377,14 @@ const [theme, setTheme] = useState(getInitialTheme);
   const handleSearch = async (e) => {
     e.preventDefault();
     const query = searchTerm.trim();
-    if (!query) return;
+    if (!query || !searchState.canSubmit()) return;
+
+    const requestId = searchRequestIdRef.current + 1;
+    searchRequestIdRef.current = requestId;
 
     try {
-      setSearchState(new LoadingSearchState());
+      searchContext.startSearch(query);
+      setIsLoadingMetadata(false);
       setMetadataError("");
       setCurrentSearchPage(1);
       setSearchSortType("default");
@@ -349,17 +395,22 @@ const [theme, setTheme] = useState(getInitialTheme);
         query,
         reviews
       );
+      if (searchRequestIdRef.current !== requestId) {
+        return;
+      }
+
       setSearchResults(results);
-      setSearchState(
-        results.length > 0 ? new SuccessSearchState() : new EmptySearchState()
-      );
+      searchContext.completeSearch(results);
 
       // 상세 필터 패널이 이미 열려 있는 상태에서 재검색한 경우 메타데이터 자동 갱신
       if (isFilterOpen && results.length > 0) {
-        loadSearchResultsMetadata(results);
+        loadSearchResultsMetadata(results, { requestId });
       }
     } catch (err) {
-      setSearchState(new ErrorSearchState(err.message));
+      if (searchRequestIdRef.current !== requestId) {
+        return;
+      }
+      searchContext.failSearch(err.message);
       setSearchResults([]);
     }
   };
@@ -522,13 +573,13 @@ const [theme, setTheme] = useState(getInitialTheme);
 
   const headerDisplayName =
     (profile && profile.displayName) || (user && user.email) || "";
+  const subpageBackLabel = searchState.hasSearched()
+    ? "검색 결과로 돌아가기"
+    : "홈으로 돌아가기";
 
   return (
     <div>
-      <header
-        id="header"
-        style={{ padding: "20px 0", borderBottom: "1px solid #eee" }}
-      >
+      <header id="header">
         <div
           className="container"
           style={{
@@ -567,7 +618,13 @@ const [theme, setTheme] = useState(getInitialTheme);
                 </button>
               </div>
             ) : (
-              <div style={{ display: "flex", gap: "8px" }}>
+              <form
+                style={{ display: "flex", gap: "8px", flexWrap: "wrap", margin: 0 }}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleLogin();
+                }}
+              >
                 <input
                   type="email"
                   placeholder="이메일"
@@ -580,17 +637,17 @@ const [theme, setTheme] = useState(getInitialTheme);
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
-                <button type="button" className="btn" onClick={handleLogin}>
+                <button type="submit" className="btn">
                   로그인
                 </button>
                 <button type="button" className="btn" onClick={handleSignUp}>
                   회원가입
                 </button>
-              </div>
+              </form>
             )}
             <button
               type="button"
-              className="btn"
+              className="btn theme-toggle-btn"
               onClick={handleToggleTheme}
               aria-label={theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환"}
               title={theme === "dark" ? "라이트 모드로 전환" : "다크 모드로 전환"}
@@ -634,12 +691,27 @@ const [theme, setTheme] = useState(getInitialTheme);
       {/* 옵저버 패턴 알림 및 최근 활동 로그 */}
       {toastMessage && (
         <div className="container" style={{ marginTop: "12px" }}>
-          <div className="alert alert-info" style={{ display: "flex", justifyContent: "space-between" }}>
+          <div
+            className="alert alert-info"
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
             <span>{toastMessage}</span>
             <button
               type="button"
+              aria-label="알림 닫기"
               onClick={() => setToastMessage("")}
-              style={{ background: "none", border: "none", cursor: "pointer" }}
+              style={{
+                background: "none",
+                border: "none",
+                fontSize: "18px",
+                lineHeight: 1,
+                cursor: "pointer",
+                color: "inherit",
+              }}
             >
               &times;
             </button>
@@ -649,7 +721,8 @@ const [theme, setTheme] = useState(getInitialTheme);
 
       {user && activeView === "settings" ? (
         <SettingsPage
-          backLabel={searchState.hasSearched() ? "검색 결과로 돌아가기" : "홈으로 돌아가기"}
+          key={profile?.uid || user.uid}
+          backLabel={subpageBackLabel}
           onBack={() => handleChangeView("home")}
           reviews={reviews}
           onDeleteReview={handleDeleteReview}
@@ -658,11 +731,13 @@ const [theme, setTheme] = useState(getInitialTheme);
         />
       ) : activeView === "trackDetail" && detailTrack ? (
         <TrackDetailPage
+          key={detailTrack.id}
           track={detailTrack}
           user={user}
           trackReviews={detailTrackReviewSummary.reviews}
           averageRating={detailTrackReviewSummary.averageRating}
           reviewCount={detailTrackReviewSummary.reviewCount}
+          backLabel={subpageBackLabel}
           onBack={() => handleChangeView("home")}
           onOpenReviewModal={(trackForModal) => setSelectedTrack(trackForModal)}
           onDeleteReview={handleDeleteReview}
@@ -724,6 +799,9 @@ const [theme, setTheme] = useState(getInitialTheme);
                     filters={searchFilters}
                     onChangeFilter={handleChangeFilter}
                     onResetFilters={handleResetFilters}
+                    onRetryMetadata={() =>
+                      loadSearchResultsMetadata(searchResults, { force: true })
+                    }
                     tracks={searchResultsWithRatings}
                     totalCount={searchResultsWithRatings.length}
                     filteredCount={sortedSearchResults.length}
@@ -775,9 +853,10 @@ const [theme, setTheme] = useState(getInitialTheme);
                           <div className="music-result-card" key={track.id}>
                             <img
                               className="music-result-cover"
-                              src={track.artworkUrl}
+                              src={track.artworkUrl || "/img/featured_item_1.jpg"}
                               alt={track.trackName}
                               referrerPolicy="no-referrer"
+                              onError={handleArtworkFallback}
                             />
                             <div className="music-result-info">
                               <h4
@@ -978,10 +1057,11 @@ const [theme, setTheme] = useState(getInitialTheme);
                               src={item.artworkUrl || "/img/featured_item_1.jpg"}
                               alt={item.songTitle}
                               referrerPolicy="no-referrer"
+                              onError={handleArtworkFallback}
                             />
                             <div className="overlay-content">
-                              <div className="recent-review-stars" aria-label={`별점 ${item.rating}점`}>
-                                {Array.from({ length: item.rating }).map((_, idx) => (
+                              <div className="recent-review-stars" aria-label={`별점 ${clampStarCount(item.rating)}점`}>
+                                {Array.from({ length: clampStarCount(item.rating) }).map((_, idx) => (
                                   <svg
                                     key={idx}
                                     className="recent-review-star"
@@ -1039,17 +1119,20 @@ const [theme, setTheme] = useState(getInitialTheme);
         </>
       )}
 
-      <TrackReviewModal
-        track={selectedTrack}
-        user={user}
-        trackReviews={selectedTrackReviewSummary.reviews}
-        averageRating={selectedTrackReviewSummary.averageRating}
-        reviewCount={selectedTrackReviewSummary.reviewCount}
-        hasUserReviewed={selectedTrackReviewSummary.hasUserReviewed}
-        onClose={() => setSelectedTrack(null)}
-        onSubmitReview={handleSubmitTrackReview}
-        onDeleteReview={handleDeleteReview}
-      />
+      {selectedTrack && (
+        <TrackReviewModal
+          key={selectedTrack.id}
+          track={selectedTrack}
+          user={user}
+          trackReviews={selectedTrackReviewSummary.reviews}
+          averageRating={selectedTrackReviewSummary.averageRating}
+          reviewCount={selectedTrackReviewSummary.reviewCount}
+          hasUserReviewed={selectedTrackReviewSummary.hasUserReviewed}
+          onClose={() => setSelectedTrack(null)}
+          onSubmitReview={handleSubmitTrackReview}
+          onDeleteReview={handleDeleteReview}
+        />
+      )}
     </div>
   );
 }

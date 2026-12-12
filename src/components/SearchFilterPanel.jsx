@@ -20,6 +20,7 @@ export default function SearchFilterPanel({
   filters,
   onChangeFilter,
   onResetFilters,
+  onRetryMetadata,
   tracks = [],
   totalCount = 0,
   filteredCount = 0,
@@ -28,13 +29,13 @@ export default function SearchFilterPanel({
   isLoadingMetadata = false,
   metadataError = "",
 }) {
-  // 검색 결과에서 추출한 고유 장르 목록 (복합 장르 "발라드, 국내드라마" 분리)
+  // 검색 결과에서 추출한 고유 장르 목록 (멜론 복합 장르 "발라드, 국내드라마"는 쉼표 기준 분리, "R&B/Soul"·"랩/힙합" 등 슬래시 장르명은 보존)
   const availableGenres = useMemo(() => {
     const genreSet = new Set();
     tracks.forEach((track) => {
       if (!track?.genre) return;
       track.genre
-        .split(/[,/]/)
+        .split(",")
         .map((part) => part.trim())
         .filter(Boolean)
         .forEach((g) => genreSet.add(g));
@@ -61,6 +62,7 @@ export default function SearchFilterPanel({
     if (String(filters.genre || "").trim()) count += 1;
     if (String(filters.album || "").trim()) count += 1;
     if (Number(filters.minRating) > 0) count += 1;
+    if (filters.excludeVariants) count += 1;
     return count;
   }, [filters]);
 
@@ -112,7 +114,27 @@ export default function SearchFilterPanel({
           )}
 
           {metadataError && (
-            <p className="search-filter-meta-status error">{metadataError}</p>
+            <div
+              className="search-filter-meta-status error"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "8px",
+                flexWrap: "wrap",
+              }}
+            >
+              <span>{metadataError}</span>
+              {onRetryMetadata && (
+                <button
+                  type="button"
+                  className="btn btn-default btn-xs"
+                  onClick={onRetryMetadata}
+                >
+                  다시 시도
+                </button>
+              )}
+            </div>
           )}
 
           <div className="search-filter-grid">
@@ -202,6 +224,45 @@ export default function SearchFilterPanel({
                 ))}
               </select>
             </div>
+          </div>
+
+          <div
+            style={{
+              marginTop: "12px",
+              paddingTop: "10px",
+              borderTop: "1px solid var(--border)",
+              display: "flex",
+              alignItems: "center",
+            }}
+          >
+            <label
+              htmlFor="filter-exclude-variants"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "8px",
+                margin: 0,
+                fontSize: "12.5px",
+                color: "var(--text-secondary)",
+                cursor: "pointer",
+                userSelect: "none",
+              }}
+            >
+              <input
+                id="filter-exclude-variants"
+                type="checkbox"
+                checked={Boolean(filters.excludeVariants)}
+                onChange={(e) =>
+                  onChangeFilter("excludeVariants", e.target.checked)
+                }
+                style={{
+                  margin: 0,
+                  accentColor: "var(--accent)",
+                  cursor: "pointer",
+                }}
+              />
+              <span>Inst · Instrumental · 리믹스(Remix) 곡 제외</span>
+            </label>
           </div>
         </div>
       )}
