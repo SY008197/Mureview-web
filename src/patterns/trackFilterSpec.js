@@ -68,16 +68,20 @@ export class AllTracksSpecification extends TrackSpecification {
   }
 }
 
+function normalizeYearBound(value) {
+  if (value === null || value === undefined || String(value).trim() === "") {
+    return null;
+  }
+  const numeric = Number(value);
+  return Number.isFinite(numeric) && numeric > 0 ? Math.trunc(numeric) : null;
+}
+
 // 4. Leaf 노드: 발매 연도 범위 필터
 export class ReleaseYearSpecification extends TrackSpecification {
   constructor(minYear = null, maxYear = null) {
     super();
-    this.minYear = Number.isFinite(Number(minYear)) && String(minYear).trim() !== ""
-      ? Number(minYear)
-      : null;
-    this.maxYear = Number.isFinite(Number(maxYear)) && String(maxYear).trim() !== ""
-      ? Number(maxYear)
-      : null;
+    this.minYear = normalizeYearBound(minYear);
+    this.maxYear = normalizeYearBound(maxYear);
   }
 
   isSatisfiedBy(track) {

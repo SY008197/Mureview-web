@@ -21,22 +21,24 @@ export class TrackFilterBuilder {
 
   withYearRange(yearFrom, yearTo) {
     const parseValidYear = (raw) => {
-      if (raw === null || raw === undefined || String(raw).trim() === "") {
+      if (raw === null || raw === undefined) {
         return null;
       }
-      const numeric = Number(raw);
-      return Number.isFinite(numeric) && numeric > 0 ? Math.trunc(numeric) : null;
+      const trimmed = String(raw).trim();
+      if (!trimmed) {
+        return null;
+      }
+      const numeric = Number(trimmed);
+      // 4자리 연도(1000~9999)가 완성되었을 때만 필터를 적용해 타이핑 도중(1~3자리) 오작동을 방지
+      return Number.isFinite(numeric) && numeric >= 1000 && numeric <= 9999
+        ? Math.trunc(numeric)
+        : null;
     };
 
-    let minYear = parseValidYear(yearFrom);
-    let maxYear = parseValidYear(yearTo);
+    const minYear = parseValidYear(yearFrom);
+    const maxYear = parseValidYear(yearTo);
 
     if (minYear !== null || maxYear !== null) {
-      // 시작 연도가 종료 연도보다 크게 입력된 경우 자동 보정
-      if (minYear !== null && maxYear !== null && minYear > maxYear) {
-        [minYear, maxYear] = [maxYear, minYear];
-      }
-
       this._specs.push(new ReleaseYearSpecification(minYear, maxYear));
     }
     return this;

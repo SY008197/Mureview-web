@@ -1,5 +1,7 @@
 import { useMemo } from "react";
 
+const CURRENT_YEAR = new Date().getFullYear();
+
 const RATING_OPTIONS = [
   { value: 0, label: "전체 평점" },
   { value: 1, label: "★ 1점 이상" },
@@ -43,7 +45,7 @@ export default function SearchFilterPanel({
     return Array.from(genreSet).sort((a, b) => a.localeCompare(b, "ko"));
   }, [tracks]);
 
-  // 검색 결과에서 추출한 발매 연도 목록 (최신순)
+  // 검색 결과에서 추출한 발매 연도 목록 (최신순) 및 입력 스핀 범위
   const availableYears = useMemo(() => {
     const yearSet = new Set();
     tracks.forEach((track) => {
@@ -53,6 +55,27 @@ export default function SearchFilterPanel({
     });
     return Array.from(yearSet).sort((a, b) => b - a);
   }, [tracks]);
+
+  const minSelectableYear =
+    availableYears.length > 0
+      ? availableYears[availableYears.length - 1]
+      : 1950;
+  const maxSelectableYear =
+    availableYears.length > 0
+      ? availableYears[0]
+      : CURRENT_YEAR;
+
+  const isYearRangeInverted = useMemo(() => {
+    const fromNum = Number(filters.yearFrom);
+    const toNum = Number(filters.yearTo);
+    return (
+      String(filters.yearFrom || "").trim().length >= 4 &&
+      String(filters.yearTo || "").trim().length >= 4 &&
+      Number.isFinite(fromNum) &&
+      Number.isFinite(toNum) &&
+      fromNum > toNum
+    );
+  }, [filters.yearFrom, filters.yearTo]);
 
   const activeFilterCount = useMemo(() => {
     let count = 0;
@@ -145,12 +168,12 @@ export default function SearchFilterPanel({
                 <input
                   id="filter-year-from"
                   type="number"
-                  min="1950"
-                  max="2099"
+                  min={minSelectableYear}
+                  max={maxSelectableYear}
                   className="form-control search-filter-input"
                   placeholder={
                     availableYears.length > 0
-                      ? `예: ${availableYears[availableYears.length - 1]}`
+                      ? `예: ${minSelectableYear}`
                       : "시작 연도"
                   }
                   value={filters.yearFrom}
@@ -160,18 +183,29 @@ export default function SearchFilterPanel({
                 <input
                   id="filter-year-to"
                   type="number"
-                  min="1950"
-                  max="2099"
+                  min={minSelectableYear}
+                  max={maxSelectableYear}
                   className="form-control search-filter-input"
                   placeholder={
                     availableYears.length > 0
-                      ? `예: ${availableYears[0]}`
+                      ? `예: ${maxSelectableYear}`
                       : "종료 연도"
                   }
                   value={filters.yearTo}
                   onChange={(e) => onChangeFilter("yearTo", e.target.value)}
                 />
               </div>
+              {isYearRangeInverted && (
+                <span
+                  style={{
+                    fontSize: "11.5px",
+                    color: "var(--danger)",
+                    marginTop: "2px",
+                  }}
+                >
+                  시작 연도가 종료 연도보다 큽니다.
+                </span>
+              )}
             </div>
 
             {/* 2. 장르 */}
