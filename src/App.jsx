@@ -226,6 +226,7 @@ const [theme, setTheme] = useState(getInitialTheme);
 
   const handleChangeView = (nextView) => {
     setErrorMsg("");
+    setSelectedTrack(null);
     if (nextView === "home" || nextView === "recommend" || nextView === "reviews") {
       setLastMainView(nextView);
     }
@@ -249,6 +250,7 @@ const [theme, setTheme] = useState(getInitialTheme);
 
   const handleSelectTopTab = (tabKey) => {
     setErrorMsg("");
+    setSelectedTrack(null);
     setDetailTrack(null);
     const nextView = activeView === tabKey ? "home" : tabKey;
     setLastMainView(nextView);
@@ -755,7 +757,7 @@ const [theme, setTheme] = useState(getInitialTheme);
         <LoginPage onLogin={handleLogin} onSignUp={handleSignUp} />
       ) : user && activeView === "settings" ? (
         <SettingsPage
-          key={profile?.uid || user.uid}
+          key={`settings-${profile?.uid || user.uid}`}
           backLabel={subpageBackLabel}
           onBack={() => handleChangeView(lastMainView)}
           reviews={reviews}
@@ -765,7 +767,7 @@ const [theme, setTheme] = useState(getInitialTheme);
         />
       ) : activeView === "trackDetail" && detailTrack ? (
         <TrackDetailPage
-          key={detailTrack.id}
+          key={`track-detail-${detailTrack.id}`}
           track={detailTrack}
           user={user}
           trackReviews={detailTrackReviewSummary.reviews}
@@ -1165,7 +1167,7 @@ const [theme, setTheme] = useState(getInitialTheme);
 
       {selectedTrack && (
         <TrackReviewModal
-          key={selectedTrack.id}
+          key={`review-modal-${selectedTrack.id}`}
           track={selectedTrack}
           user={user}
           trackReviews={selectedTrackReviewSummary.reviews}
