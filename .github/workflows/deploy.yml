@@ -1,11 +1,48 @@
-name: Deploy to JCloud
+name: Test and Deploy to JCloud
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, develop, auto_test, 'feat/**' ]
+  pull_request:
+    branches: [ main, master, develop ]
 
 jobs:
+  test:
+    name: 테스트 및 빌드 검증
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 코드 가져오기
+        uses: actions/checkout@v4
+
+      - name: Node.js 설정
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 패키지 설치
+        run: npm ci
+
+      - name: 코드 문법(Lint) 검사
+        run: npm run lint
+
+      - name: 핵심 규칙 자동화 테스트
+        run: npm test
+
+      - name: 프론트엔드 빌드 확인
+        env:
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+        run: npm run build
+
   deploy:
+    name: JCloud 서버 배포
+    needs: test
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
     runs-on: ubuntu-latest
 
     steps:
