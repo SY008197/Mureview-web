@@ -2,27 +2,39 @@
 
 2026학년도 2학기 초급프로젝트 Term Project — **React + Firebase 기반 노래 평가 웹 서비스**
 
-사용자가 원하는 음원을 검색해 곡별 상세 정보와 가사·크레딧을 확인하고, 별점(1~5점)과 한줄평을 남기며 다른 사용자의 평가를 다양한 기준으로 정렬·필터링할 수 있는 웹 서비스입니다.
+사용자가 원하는 음원을 검색해 곡별 상세 정보와 가사·크레딧·앨범 소개를 확인하고, 별점(1~5점)과 한줄평을 남기며 다른 사용자의 평가를 다양한 기준으로 정렬·필터링할 수 있는 웹 서비스입니다. *(음원 검색·상세 정보·리뷰 공유에 초점을 맞춘 서비스이며, 사이트 내 직접 음원 재생 기능은 제공하지 않습니다.)*
+
+- **배포 주소 (JCloud)**: http://113.198.66.75:21184/
+- **시연 영상**: https://youtu.be/ioW9djXUu6I
+- **팀원**: 장상영(202312800), 이은온(202312775)
 
 ---
 
 ## 1. 주요 기능
 
-- **회원 인증 (Firebase Authentication)**: 이메일·비밀번호 기반 회원가입, 로그인, 로그아웃 및 로그인 상태 유지
-- **음원 검색 · 상세 필터 · 페이지네이션**: `server.js` 프록시를 통한 음원·아티스트 검색, 연도·장르·앨범·최소 별점 상세 필터링, 페이지당 15곡 페이지네이션, 검색 결과 정렬(기본순·최신순·별점 높은순·별점 낮은순·곡 제목순)
-- **음원 상세 페이지**: 곡별 상세 정보 및 가사·크레딧 조회, 곡별 평균 평점 및 리뷰 모달 연동
-- **노래 평가 CRUD (Cloud Firestore)**: 곡별 리뷰 등록(1인 1곡 1리뷰 중복 제한, 로그인·별점·공백·1~200자 길이·금지어 순차 검증), 전체/곡별/내 리뷰 조회, 작성 일시(`YYYY.MM.DD HH:mm`) 표시(음원 리뷰 모달·마이 페이지), 본인 작성 리뷰 삭제
-- **마이 페이지**: 닉네임 변경, 현재 비밀번호 재인증 후 비밀번호 변경, 나의 리뷰 모아보기, 계정별(`uid`) `localStorage` 기반 리뷰 활동 로그 유지 및 비우기
-- **UI/UX**: 다크/라이트 테마 전환 및 저장, 리뷰 등록·삭제 시 실시간 알림 배너 및 활동 로그 자동 갱신
+- **회원 인증 및 전용 로그인 페이지 (`LoginPage.jsx`)**: Firebase Authentication 기반 이메일·비밀번호 회원가입, 로그인, 로그아웃 및 로그인 상태 유지
+- **상단 네비게이션 확장 (`recommend` · `reviews`)**:
+  - **개발자 추천 페이지 (`RecommendPage.jsx`)**: 추천 28곡 큐레이션 및 곡별 실시간 평점 결합 표시
+  - **전체 최근 리뷰 페이지 (`reviews`)**: 전체 사용자 리뷰를 페이지당 15개씩 페이지네이션 조회
+- **음원 검색 · 복합 상세 필터 · 페이지네이션**:
+  - `server.js` Melon 단일 프록시(1차 자동완성 + 2차 HTML 보충, 최대 30곡) 및 페이지당 15곡 페이지네이션
+  - 시작·종료 연도(4자리), 장르, 앨범명, 최소 별점, **변형곡(Inst·Instrumental·Remix·리믹스) 제외**까지 지원하는 `AND`·`OR`·`NOT` 복합 상세 필터 (`SearchFilterPanel.jsx`)
+  - 검색 결과 정렬(기본순·최신순·별점 높은순·별점 낮은순·곡 제목순)
+- **음원 상세 페이지 (`TrackDetailPage.jsx`)**: 곡별 상세 정보, 가사, 크레딧(작사·작곡·편곡), 앨범 소개, 곡별 평균 평점 조회 및 리뷰 모달 연동(홈 최근 평가 카드의 앨범 클릭 시 바로 이동)
+- **노래 평가 CRUD (Cloud Firestore)**: 곡별 리뷰 등록(1인 1곡 1리뷰 중복 제한, 로그인·중복·별점 1~5·공백·1~200자 길이·금지어 6단계 순차 검증), 작성 일시(`YYYY.MM.DD HH:mm`) 표시(`src/utils/formatDateTime.js`), 본인 작성 리뷰 삭제
+- **마이 페이지 (`settingsPage.jsx`)**: 닉네임 변경, 현재 비밀번호 재인증 후 비밀번호 변경, 나의 리뷰 모아보기(정렬·작성 일시 표시), 계정별(`uid`) `localStorage` 기반 리뷰 활동 로그 유지 및 비우기
+- **UI/UX**: 모던 다크/라이트 테마 전환 및 저장(`mureview_theme`), 리뷰 등록·삭제 시 실시간 알림 배너 및 활동 로그 자동 갱신
 
 ---
 
-## 2. 기술 스택
+## 2. 기술 스택 및 시스템 구성
 
 - **Frontend**: React 19, JavaScript, Vite
-- **Backend / BaaS**: Firebase Authentication, Cloud Firestore
-- **Search Proxy**: Node.js (`server.js`, Port `4000`)
-- **Deploy / CI**: JCloud, GitHub Actions
+- **Backend / BaaS**: Firebase Authentication, Cloud Firestore (`asia-northeast3`)
+- **Search & Metadata Proxy**: Node.js (`server.js`, Port `4000`)
+  - 엔드포인트: `GET /api/search`, `GET /api/tracks/metadata`, `GET /api/tracks/detail`
+  - 클라이언트·서버 2단 캐싱(서버 24시간 LRU 캐시, 동시 요청 6건·60ms 간격 제어, 동일 ID 중복 요청 병합)
+- **Deploy / CI**: JCloud (Ubuntu + Nginx 리버스 프록시 + PM2), GitHub Actions (`.github/workflows/deploy.yml`)
 
 ---
 
@@ -30,10 +42,9 @@
 
 ### ① 저장소 클론 및 패키지 설치
 ```bash
-git clone https://github.com/SY008197/Mureview-web.git
+git clone [https://github.com/SY008197/Mureview-web.git](https://github.com/SY008197/Mureview-web.git)
 cd Mureview-web
 npm install
-```
 
 ### ② 환경변수(`.env`) 설정
 프로젝트 루트의 `.env.example` 파일을 복사해 `.env` 파일을 만들고, Firebase 콘솔에서 발급받은 웹 앱 설정값을 입력합니다.
@@ -56,18 +67,6 @@ node server.js
 
 # 터미널 2: React 개발 서버 실행 (http://localhost:5173)
 npm run dev
-```
-
-### ④ 빌드 · 린트 · 테스트 명령
-```bash
-# 코드 문법(Lint) 검사
-npm run lint
-
-# 프로덕션 빌드 (dist/ 생성)
-npm run build
-
-# 빌드 결과물 로컬 미리보기
-npm run preview
 ```
 
 ---
