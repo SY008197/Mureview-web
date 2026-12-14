@@ -2290,6 +2290,142 @@ html[data-theme="light"] .recommend-music-tab:hover {
   line-height: 1.5;
 }
 
+.recommend-track-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-canvas);
+  overflow: hidden;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.recommend-track-card.clickable {
+  cursor: pointer;
+}
+
+.recommend-track-card:hover {
+  border-color: var(--border-hover);
+  transform: translateY(-2px);
+}
+
+.recommend-track-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background-color: var(--bg-elevated);
+  overflow: hidden;
+}
+
+.recommend-track-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(17, 17, 20, 0.65) 0%,
+    rgba(17, 17, 20, 0.08) 45%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+html[data-theme="light"] .recommend-track-thumb::after {
+  background: linear-gradient(
+    to top,
+    rgba(15, 23, 42, 0.28) 0%,
+    rgba(15, 23, 42, 0.04) 45%,
+    transparent 100%
+  );
+}
+
+.recommend-track-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s ease, filter 0.35s ease;
+}
+
+.recommend-track-card.clickable:hover .recommend-track-thumb img {
+  transform: scale(1.04);
+  filter: brightness(0.93);
+}
+
+.recommend-track-rating-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background-color: rgba(9, 9, 11, 0.76);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+}
+
+html[data-theme="light"] .recommend-track-rating-badge {
+  background-color: rgba(255, 255, 255, 0.9);
+  border-color: rgba(15, 23, 42, 0.1);
+}
+
+.recommend-track-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.recommend-track-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.recommend-track-body h4 {
+  margin: 10px 0 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recommend-track-artist {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recommend-track-meta-box {
+  margin-top: 12px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.recommend-track-meta-box span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* =========================================================
 14. 상단 탭 페이지 — Reviews (15개 단위 페이지네이션)
    ========================================================= */
