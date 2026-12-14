@@ -1,4 +1,58 @@
 export const RECOMMENDED_TRACKS = [
+  // 전체
+  {
+    category: "all",
+    id: "melon-33548514",
+    trackName: "Flashback",
+    artistName: "엔플라잉 (N.Flying)",
+    albumName: "Man on the Moon",
+    artworkUrl:
+      "https://cdnimg.melon.co.kr/cm2/album/images/106/21/180/10621180_20210607140232_500.jpg?643c997c4b596d889b094a441c67ccac/melon/resize/500/quality/80/optimize",
+    releaseDate: "2021.06.07",
+    releaseYear: 2021,
+    genre: "록/메탈",
+    musicUrl: "https://www.melon.com/song/detail.htm?songId=33548514",
+  },
+  {
+    category: "all",
+    id: "melon-37473973",
+    trackName: "Popcorn",
+    artistName: "도경수(D.O.)",
+    albumName: "성장 - THE 3RD MINI ALBUM",
+    artworkUrl:
+      "https://cdnimg.melon.co.kr/cm2/album/images/114/77/689/11477689_20240507151429_500.jpg?da59e0849d54eb7e6ccff961e44f8d70/melon/resize/500/quality/80/optimize",
+    releaseDate: "2024.05.07",
+    releaseYear: 2024,
+    genre: "발라드",
+    musicUrl: "https://www.melon.com/song/detail.htm?songId=37473973",
+  },
+  {
+    category: "all",
+    id: "melon-600089939",
+    trackName: "바이 바이 (Feat. 이무진)",
+    artistName: "BIG Naughty (서동현)",
+    albumName: "바이 바이",
+    artworkUrl:
+      "https://cdnimg.melon.co.kr/cm2/album/images/121/13/105/12113105_20250912110746_500.jpg?00e96ab5b1a2173b1f02fbcdfe911467/melon/resize/500/quality/80/optimize",
+    releaseDate: "2025.09.12",
+    releaseYear: 2025,
+    genre: "록/메탈",
+    musicUrl: "https://www.melon.com/song/detail.htm?songId=600089939",
+  },
+  {
+    category: "all",
+    id: "melon-32584915",
+    trackName: "개화 (Flowering)",
+    artistName: "LUCY",
+    albumName: "DEAR.",
+    artworkUrl:
+      "https://cdnimg.melon.co.kr/cm2/album/images/104/28/038/10428038_20200508161504_500.jpg?649155371b3049eb7a23f8b03e054387/melon/resize/500/quality/80/optimize",
+    releaseDate: "2020.05.08",
+    releaseYear: 2020,
+    genre: "록/메탈",
+    musicUrl: "https://www.melon.com/song/detail.htm?songId=32584915",
+  },
+
   // K-POP · 댄스
   {
     category: "kpop",
@@ -267,5 +321,59 @@ export const RECOMMENDED_TRACKS = [
     releaseYear: 2021,
     genre: "J-POP",
     musicUrl: "https://www.melon.com/song/detail.htm?songId=33797115",
+  },
+
+  // OST
+  {
+    category: "ost",
+    id: "melon-4446485",
+    trackName: "너의 모든 순간",
+    artistName: "성시경",
+    albumName: "별에서 온 그대 OST Part.7",
+    artworkUrl:
+      "https://cdnimg.melon.co.kr/cm/album/images/022/32/505/2232505_500.jpg/melon/resize/500/quality/80/optimize",
+    releaseDate: "2014.02.12",
+    releaseYear: 2014,
+    genre: "발라드, 국내드라마",
+    musicUrl: "https://www.melon.com/song/detail.htm?songId=4446485",
+  },
+  {
+    category: "ost",
+    id: "melon-4864206",
+    trackName: "묘해, 너와",
+    artistName: "어쿠스틱 콜라보",
+    albumName: "연애의 발견 OST Part 4",
+    artworkUrl:
+      "https://cdnimg.melon.co.kr/cm/album/images/022/79/896/2279896_500.jpg/melon/resize/500/quality/80/optimize",
+    releaseDate: "2014.09.02",
+    releaseYear: 2014,
+    genre: "발라드, 국내드라마",
+    musicUrl: "https://www.melon.com/song/detail.htm?songId=4864206",
+  },
+  {
+    category: "ost",
+    id: "melon-32003395",
+    trackName: "흔들리는 꽃들 속에서 네 샴푸향이 느껴진거야",
+    artistName: "장범준",
+    albumName: "멜로가 체질 OST Part 3",
+    artworkUrl:
+      "https://cdnimg.melon.co.kr/cm2/album/images/103/20/500/10320500_500.jpg?415f9d7d32c2914d632a56cd402ccd62/melon/resize/500/sharpen/0x1",
+    releaseDate: "2019.08.23",
+    releaseYear: 2019,
+    genre: "록/메탈, 국내드라마",
+    musicUrl: "https://www.melon.com/song/detail.htm?songId=32003395",
+  },
+  {
+    category: "ost",
+    id: "melon-31967064",
+    trackName: "기억해줘요 내 모든 날과 그때를",
+    artistName: "거미 (GUMMY)",
+    albumName: "호텔 델루나 OST Part.7",
+    artworkUrl:
+      "https://cdnimg.melon.co.kr/cm/album/images/103/14/289/10314289_500.jpg?a1e0354088a2d1f4dba6cc9cc82f2c52/melon/resize/500/quality/80/optimize",
+    releaseDate: "2019.08.04",
+    releaseYear: 2019,
+    genre: "발라드, 국내드라마",
+    musicUrl: "https://www.melon.com/song/detail.htm?songId=31967064",
   },
 ];

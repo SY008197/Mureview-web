@@ -6,7 +6,7 @@ const MUSIC_TABS = [
   {
     key: "all",
     label: "전체",
-    description: "장르별로 엄선한 Mureview 전체 추천 음원 목록입니다.",
+    description: "장르 불문 Mureview의 추천 음원 목록입니다.",
   },
   {
     key: "kpop",
@@ -36,7 +36,7 @@ const MUSIC_TABS = [
   {
     key: "ost",
     label: "OST",
-    description: "드라마·영화 사운드트랙 추천 곡이 표시될 탭입니다.",
+    description: "드라마·영화의 여운을 담은 사운드트랙 추천 곡입니다.",
   },
 ];
 
@@ -63,14 +63,11 @@ export default function RecommendPage({ reviews = [], onOpenTrackDetail }) {
     [reviews]
   );
 
-  const tabTracks = useMemo(() => {
-    if (currentTab.key === "all") {
-      return tracksWithRatings;
-    }
-    return tracksWithRatings.filter(
-      (track) => track.category === currentTab.key
-    );
-  }, [tracksWithRatings, currentTab.key]);
+  const tabTracks = useMemo(
+    () =>
+      tracksWithRatings.filter((track) => track.category === currentTab.key),
+    [tracksWithRatings, currentTab.key]
+  );
 
   return (
     <section className="recommend-section">
