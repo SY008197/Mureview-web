@@ -779,7 +779,10 @@ const [theme, setTheme] = useState(getInitialTheme);
           onDeleteReview={handleDeleteReview}
         />
       ) : activeView === "recommend" ? (
-        <RecommendPage />
+        <RecommendPage
+          reviews={reviews}
+          onOpenTrackDetail={handleOpenTrackDetail}
+        />
       ) : activeView === "reviews" ? (
         <ReviewsPage
           reviews={reviews}
