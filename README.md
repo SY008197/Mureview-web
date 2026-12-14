@@ -42,7 +42,7 @@
 
 ### ① 저장소 클론 및 패키지 설치
 ```bash
-git clone [https://github.com/SY008197/Mureview-web.git](https://github.com/SY008197/Mureview-web.git)
+git clone https://github.com/SY008197/Mureview-web.git
 cd Mureview-web
 npm install
 
@@ -67,6 +67,17 @@ node server.js
 
 # 터미널 2: React 개발 서버 실행 (http://localhost:5173)
 npm run dev
+```
+
+### ④ 린트 · 빌드 · CI 검증 명령
+로컬 확인 및 GitHub Actions(`테스트 및 빌드 검증`) 단계에서 사용하는 검증 명령입니다.
+
+```bash
+# 코드 문법(Lint) 검사
+npm run lint
+
+# 프로덕션 빌드 (dist/ 생성)
+npm run build
 ```
 
 ---
