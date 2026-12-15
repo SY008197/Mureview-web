@@ -21,7 +21,7 @@
   - 시작·종료 연도(4자리), 장르, 앨범명, 최소 별점, **변형곡(Inst·Instrumental·Remix·리믹스) 제외**까지 지원하는 `AND`·`OR`·`NOT` 복합 상세 필터 (`SearchFilterPanel.jsx`)
   - 검색 결과 정렬(기본순·최신순·별점 높은순·별점 낮은순·곡 제목순)
 - **음원 상세 페이지 (`TrackDetailPage.jsx`)**: 곡별 상세 정보, 가사, 크레딧(작사·작곡·편곡), 앨범 소개, 곡별 평균 평점 조회 및 리뷰 모달 연동(홈 최근 평가 카드의 앨범 클릭 시 바로 이동)
-- **노래 평가 CRUD (Cloud Firestore)**: 곡별 리뷰 등록(1인 1곡 1리뷰 중복 제한, 로그인·중복·별점 1~5·공백·1~200자 길이·금지어 6단계 순차 검증), 작성 일시(`YYYY.MM.DD HH:mm`) 표시(`src/utils/formatDateTime.js`), 본인 작성 리뷰 삭제
+- **노래 평가 CRUD (Cloud Firestore)**: 곡별 리뷰 등록(1인 1곡 1리뷰 중복 제한, 로그인·중복·별점 1-5·공백·1-200자 길이·금지어 6단계 순차 검증), 작성 일시(`YYYY.MM.DD HH:mm`) 표시(`src/utils/formatDateTime.js`), 본인 작성 리뷰 삭제
 - **마이 페이지 (`settingsPage.jsx`)**: 닉네임 변경, 현재 비밀번호 재인증 후 비밀번호 변경, 나의 리뷰 모아보기(정렬·작성 일시 표시), 계정별(`uid`) `localStorage` 기반 리뷰 활동 로그 유지 및 비우기
 - **UI/UX**: 모던 다크/라이트 테마 전환 및 저장(`mureview_theme`), 리뷰 등록·삭제 시 실시간 알림 배너 및 활동 로그 자동 갱신
 
@@ -29,12 +29,13 @@
 
 ## 2. 기술 스택 및 시스템 구성
 
-- **Frontend**: React 19, JavaScript, Vite
+- **Frontend**: React 19, JavaScript, Vite 8
 - **Backend / BaaS**: Firebase Authentication, Cloud Firestore (`asia-northeast3`)
 - **Search & Metadata Proxy**: Node.js (`server.js`, Port `4000`)
   - 엔드포인트: `GET /api/search`, `GET /api/tracks/metadata`, `GET /api/tracks/detail`
   - 클라이언트·서버 2단 캐싱(서버 24시간 LRU 캐시, 동시 요청 6건·60ms 간격 제어, 동일 ID 중복 요청 병합)
-- **Deploy / CI**: JCloud (Ubuntu + Nginx 리버스 프록시 + PM2), GitHub Actions (`.github/workflows/deploy.yml`)
+- **Lint / Test**: Oxlint (`npm run lint`), Node.js 내장 테스트 러너 (`node --test`, 핵심 규칙 테스트 15개)
+- **Deploy / CI**: JCloud (Ubuntu + Nginx 리버스 프록시 + PM2), GitHub Actions (`.github/workflows/deploy.yml` — `lint → test → build` 통과 후 `main` 자동 배포)
 
 ---
 
@@ -45,6 +46,7 @@
 git clone https://github.com/SY008197/Mureview-web.git
 cd Mureview-web
 npm install
+```
 
 ### ② 환경변수(`.env`) 설정
 프로젝트 루트의 `.env.example` 파일을 복사해 `.env` 파일을 만들고, Firebase 콘솔에서 발급받은 웹 앱 설정값을 입력합니다.
@@ -69,12 +71,15 @@ node server.js
 npm run dev
 ```
 
-### ④ 린트 · 빌드 · CI 검증 명령
+### ④ 린트 · 테스트 · 빌드 · CI 검증 명령
 로컬 확인 및 GitHub Actions(`테스트 및 빌드 검증`) 단계에서 사용하는 검증 명령입니다.
 
 ```bash
 # 코드 문법(Lint) 검사
 npm run lint
+
+# 핵심 규칙 자동화 테스트 (Node.js 내장 테스트 15개: tests/reviewRules.test.js, tests/searchAndFilterRules.test.js)
+npm test
 
 # 프로덕션 빌드 (dist/ 생성)
 npm run build
@@ -100,18 +105,18 @@ npm run build
 | :--- | :--- | :--- |
 | **Singleton** | 사용자 프로필·계정 설정 전역 단일 인스턴스 관리 | `src/services/accountSettingsManager.js` |
 | **Facade** | 음원 검색·메타데이터 보강·필터링·평점 계산·중복 검사·DB 저장/삭제 통합 창구 | `src/patterns/musicReviewFacade.js` |
-| **Factory** | 음원·리뷰 도메인 객체 생성 캡슐화 | `src/patterns/reviewFactory.js` |
+| **Factory** | 리뷰(`TrackReview`)와 곡별 평점 요약(`TrackRatingSummary`) 객체 생성 캡슐화 | `src/patterns/reviewFactory.js` |
 | **Builder** | 상세 검색 필터 조건 객체 단계별 조립 | `src/patterns/trackFilterBuilder.js` |
 | **Composite** | 연도·장르·앨범·최소 별점 등 다중 검색 필터 명세 조합 | `src/patterns/trackFilterSpec.js` |
 | **Proxy** | 음원 메타데이터(발매일·장르 등) 지연 조회 및 캐싱 | `src/patterns/trackMetadataProxy.js` |
 | **Observer** | 리뷰 등록·삭제 시 상단 알림 배너 및 마이페이지 활동 로그 자동 갱신 | `src/patterns/reviewObserver.js` |
 | **Strategy** | 홈·검색 결과·마이페이지·리뷰 모달의 정렬 기준 동적 교체 | `src/patterns/reviewSortStrategy.js` |
-| **Chain of Responsibility** | 로그인·중복 작성·별점(1~5)·공백·글자 수(1~200자)·금지어 6단계 순차 검증 | `src/patterns/reviewValidationChain.js` |
+| **Chain of Responsibility** | 로그인·중복 작성·별점(1-5)·공백·글자 수(1-200자)·금지어 6단계 순차 검증 | `src/patterns/reviewValidationChain.js` |
 | **State** | 검색 전·로딩·성공·결과 없음·오류 5가지 검색 상태 통합 관리 | `src/patterns/searchState.js` |
 
 ---
 
 ## 6. 협업 및 GitHub 관리 규칙
 
-- 기능 브랜치(`feat/...`) 작업 및 커밋 → `develop` PR 병합 → `main` PR 병합 및 JCloud 자동 배포 → 추가하거나 수정한 내용 Discord로 보고
+- 기능 브랜치(`feat/...`) 작업 및 커밋 → `develop` PR 병합 → `main` PR 병합 시 GitHub Actions(`lint → test → build`) 통과 후 JCloud 자동 배포 → 추가하거나 수정한 내용 Discord로 보고
 - `.env` 및 개인 비밀번호·서비스 계정 비밀키는 저장소에 커밋하지 않고 `.gitignore`로 제외합니다.
